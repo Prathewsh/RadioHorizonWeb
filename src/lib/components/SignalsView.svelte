@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { SvelteMap, SvelteURLSearchParams } from 'svelte/reactivity';
 	import { Search, Heart, Radio } from 'lucide-svelte';
 	import {
 		appendUniqueStations,
@@ -41,7 +42,9 @@
 		const { preferredCountries, preferredLanguages } = radioStore.settings;
 		const countries =
 			selectedCountry === 'ALL'
-				? preferredCountries.length ? [...preferredCountries] : ['']
+				? preferredCountries.length
+					? [...preferredCountries]
+					: ['']
 				: [selectedCountry];
 		const languages = preferredLanguages.length ? [...preferredLanguages] : [''];
 		searchStations = [];
@@ -59,7 +62,7 @@
 		searchFilters = countries.flatMap((country) =>
 			languages.flatMap((language) =>
 				fields.map((field) => {
-					const filters = new URLSearchParams();
+					const filters = new SvelteURLSearchParams();
 					if (field) filters.set(field, term);
 					applyStationPreferences(filters, country, language);
 					return filters;
@@ -81,7 +84,7 @@
 		searchError = null;
 		try {
 			const pages = await Promise.allSettled(
-				searchFilters.map((filters, index) => {
+				searchFilters.map(async (filters, index) => {
 					const offset = searchOffsets[index];
 					return offset === null ? null : fetchSignalsPage(offset, filters, request.signal);
 				})
@@ -114,14 +117,12 @@
 	const priorityCountries = ['United States', 'United Kingdom', 'Germany', 'France'];
 
 	let countryChips = $derived.by(() => {
-		const counts = new Map<string, number>();
+		const counts = new SvelteMap<string, number>();
 		for (const s of [...radioStore.directoryStations, ...searchStations]) {
 			const c = (s.country || '').trim();
 			if (c) counts.set(c, (counts.get(c) || 0) + 1);
 		}
-		const sorted = [...counts.entries()]
-			.sort((a, b) => b[1] - a[1])
-			.map(([name]) => name);
+		const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
 
 		const ordered = [...new Set(['India', ...radioStore.settings.preferredCountries])];
 		for (const p of priorityCountries) {
@@ -142,10 +143,7 @@
 		const stations = usesFilteredDirectory ? searchStations : radioStore.directoryStations;
 		return stations.filter((s) => {
 			if (!radioStore.matchesPreferences(s)) return false;
-			if (
-				selectedCountry !== 'ALL' &&
-				!matchesCountry(s, selectedCountry)
-			) {
+			if (selectedCountry !== 'ALL' && !matchesCountry(s, selectedCountry)) {
 				return false;
 			}
 			return true;
@@ -153,7 +151,9 @@
 	});
 </script>
 
-<div class="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-5 pt-6 pb-36 lg:max-w-7xl lg:px-8 lg:pb-16">
+<div
+	class="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-5 pt-6 pb-36 lg:max-w-7xl lg:px-8 lg:pb-16"
+>
 	<!-- Header -->
 	<header>
 		<p class="text-[11px] font-bold tracking-[0.2em] text-[#00FF7F] uppercase">GLOBAL</p>
@@ -192,66 +192,66 @@
 	<!-- Station List -->
 	<div class="mt-3 flex-1 divide-y divide-white/[0.04]">
 		{#if loading && filteredStations.length === 0}
-			<div class="py-16 text-center text-sm text-[#888888]">{query ? 'Searching radio signals…' : 'Loading global broadcasters…'}</div>
+			<div class="py-16 text-center text-sm text-[#888888]">
+				{query ? 'Searching radio signals…' : 'Loading global broadcasters…'}
+			</div>
 		{:else if filteredStations.length === 0 && !error}
 			<div class="py-16 text-center text-sm text-[#888888]">
-				{hasMore
-					? 'No loaded signals match your filters.'
-					: 'No signals match your filters.'}
+				{hasMore ? 'No loaded signals match your filters.' : 'No signals match your filters.'}
 			</div>
 		{:else if filteredStations.length > 0}
 			<div class="divide-y divide-white/[0.04] lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0">
 				{#each filteredStations as station (station.stationuuid)}
-				{@const isCurrent = radioStore.currentStation?.stationuuid === station.stationuuid}
-				{@const wishlisted = radioStore.isWishlisted(station.stationuuid)}
-				<div class="flex items-center justify-between gap-3 py-4">
-					<button
-						type="button"
-						onclick={() => radioStore.playStation(station)}
-						class="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-left"
-					>
-						<span
-							class="h-2 w-2 shrink-0 rounded-full {isCurrent && radioStore.isPlaying
-								? 'bg-[#00FF7F] shadow-[0_0_8px_#00FF7F]'
-								: isCurrent
-									? 'bg-[#00FF7F]'
-									: 'bg-[#2A2A32]'}"
-						></span>
-						<div class="min-w-0 flex-1">
-							<p
-								class="truncate text-[15px] font-medium {isCurrent
-									? 'text-[#00FF7F]'
-									: 'text-white'}"
-							>
-								{station.name}
-							</p>
-							{#if station.tags}
-								<p class="mt-0.5 truncate text-xs text-[#666666]">{station.tags}</p>
-							{/if}
-						</div>
-					</button>
-
-					<div class="flex shrink-0 items-center gap-2">
-						<button
-							type="button"
-							onclick={() => radioStore.toggleWishlist(station)}
-							class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#444444] transition-colors hover:bg-[#1E1E24] hover:text-white"
-							aria-label="Toggle wishlist"
-						>
-							<Heart class="h-4 w-4 {wishlisted ? 'fill-[#00FF7F] text-[#00FF7F]' : ''}" />
-						</button>
+					{@const isCurrent = radioStore.currentStation?.stationuuid === station.stationuuid}
+					{@const wishlisted = radioStore.isWishlisted(station.stationuuid)}
+					<div class="flex items-center justify-between gap-3 py-4">
 						<button
 							type="button"
 							onclick={() => radioStore.playStation(station)}
-							class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[#1E1E24] {isCurrent
-								? 'text-[#00FF7F]'
-								: 'text-[#444444] hover:text-white'}"
-							aria-label="Play station"
+							class="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-left"
 						>
-							<Radio class="h-4 w-4" />
+							<span
+								class="h-2 w-2 shrink-0 rounded-full {isCurrent && radioStore.isPlaying
+									? 'bg-[#00FF7F] shadow-[0_0_8px_#00FF7F]'
+									: isCurrent
+										? 'bg-[#00FF7F]'
+										: 'bg-[#2A2A32]'}"
+							></span>
+							<div class="min-w-0 flex-1">
+								<p
+									class="truncate text-[15px] font-medium {isCurrent
+										? 'text-[#00FF7F]'
+										: 'text-white'}"
+								>
+									{station.name}
+								</p>
+								{#if station.tags}
+									<p class="mt-0.5 truncate text-xs text-[#666666]">{station.tags}</p>
+								{/if}
+							</div>
 						</button>
+
+						<div class="flex shrink-0 items-center gap-2">
+							<button
+								type="button"
+								onclick={() => radioStore.toggleWishlist(station)}
+								class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#444444] transition-colors hover:bg-[#1E1E24] hover:text-white"
+								aria-label="Toggle wishlist"
+							>
+								<Heart class="h-4 w-4 {wishlisted ? 'fill-[#00FF7F] text-[#00FF7F]' : ''}" />
+							</button>
+							<button
+								type="button"
+								onclick={() => radioStore.playStation(station)}
+								class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[#1E1E24] {isCurrent
+									? 'text-[#00FF7F]'
+									: 'text-[#444444] hover:text-white'}"
+								aria-label="Play station"
+							>
+								<Radio class="h-4 w-4" />
+							</button>
+						</div>
 					</div>
-				</div>
 				{/each}
 			</div>
 		{/if}
@@ -268,11 +268,7 @@
 				disabled={loading}
 				class="w-55 max-w-full cursor-pointer rounded-[20px] bg-[#151517] px-5 py-4 text-sm font-semibold tracking-[0.12em] text-[#00FF7F] uppercase transition-colors hover:bg-[#202024] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00FF7F] disabled:cursor-wait disabled:opacity-60"
 			>
-				{loading
-					? 'Loading signals…'
-					: error
-						? 'Try again'
-						: 'Load more signals'}
+				{loading ? 'Loading signals…' : error ? 'Try again' : 'Load more signals'}
 			</button>
 		</div>
 	{/if}

@@ -1,3 +1,4 @@
+/* eslint-disable svelte/prefer-svelte-reactivity -- Query parameters and maps here are temporary request data. */
 import type { ActiveTab, AppSettings, GlobeVisualMode, RadioStation } from './types';
 
 const SETTINGS_KEY = 'radio_horizon_settings';
@@ -59,6 +60,8 @@ export function appendUniqueStations(
 	}
 	return [...stations.values()];
 }
+
+/* eslint-enable svelte/prefer-svelte-reactivity */
 
 const DEFAULT_SETTINGS: AppSettings = {
 	globeMode: 'high_fidelity',
@@ -250,6 +253,7 @@ class RadioStore {
 		try {
 			for (const base of RADIO_BROWSER_MIRRORS) {
 				try {
+					// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Temporary deduplication before publishing the globe data.
 					const mapped = new Map<string, RadioStation>();
 					for (let offset = 0; ; offset += pageSize) {
 						const url = `${base}/json/stations/search?has_geo_info=true&${sort}&limit=${pageSize}&offset=${offset}`;
@@ -386,7 +390,7 @@ class RadioStore {
 	setGlobeMode(mode: GlobeVisualMode): void {
 		this.settings = { ...this.settings, globeMode: mode };
 		saveToStorage(SETTINGS_KEY, this.settings);
-		this.fetchStations();
+		void this.fetchStations();
 	}
 
 	togglePreferredLanguage(lang: string): void {
@@ -422,7 +426,7 @@ class RadioStore {
 		this.clearHistory();
 		this.settings = { ...DEFAULT_SETTINGS };
 		saveToStorage(SETTINGS_KEY, this.settings);
-		this.fetchStations();
+		void this.fetchStations();
 	}
 
 	matchesPreferences(station: RadioStation): boolean {

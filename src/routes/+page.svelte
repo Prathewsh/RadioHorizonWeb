@@ -9,7 +9,7 @@
 	import BottomNavBar from '#lib/components/BottomNavBar.svelte';
 
 	onMount(() => {
-		radioStore.fetchStations();
+		void radioStore.fetchStations();
 	});
 </script>
 

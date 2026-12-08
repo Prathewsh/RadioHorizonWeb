@@ -1,10 +1,6 @@
 <script lang="ts">
 	import { ArrowLeft, Check } from 'lucide-svelte';
-	import {
-		radioStore,
-		AVAILABLE_LANGUAGES,
-		AVAILABLE_COUNTRIES
-	} from '#lib/radio.svelte';
+	import { radioStore, AVAILABLE_LANGUAGES, AVAILABLE_COUNTRIES } from '#lib/radio.svelte';
 	import type { GlobeVisualMode } from '#lib/types';
 
 	let feedbackMessage = $state<string | null>(null);
@@ -45,7 +41,9 @@
 	}
 </script>
 
-<div class="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-5 pt-6 pb-16 lg:max-w-7xl lg:px-8">
+<div
+	class="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-5 pt-6 pb-16 lg:max-w-7xl lg:px-8"
+>
 	<!-- Header -->
 	<header class="flex items-center gap-4">
 		<button
@@ -98,9 +96,7 @@
 
 	<!-- CONTENT FILTER -->
 	<section class="mt-8">
-		<h2 class="text-[11px] font-bold tracking-[0.18em] text-[#00FF7F] uppercase">
-			CONTENT FILTER
-		</h2>
+		<h2 class="text-[11px] font-bold tracking-[0.18em] text-[#00FF7F] uppercase">CONTENT FILTER</h2>
 
 		<p class="mt-4 text-[11px] font-semibold tracking-[0.14em] text-[#888888] uppercase">
 			PREFERRED LANGUAGES

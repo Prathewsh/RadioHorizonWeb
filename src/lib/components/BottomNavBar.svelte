@@ -78,10 +78,12 @@
 			href="https://github.com/Prathewsh/RadioHorizonWeb"
 			target="_blank"
 			rel="noopener noreferrer"
-			class="flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl py-3 text-[#888888] transition-colors hover:bg-[#1E1E24] hover:text-white"
+			class="group flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl py-3 text-[#888888] transition-colors hover:bg-[#1E1E24] hover:text-white"
 			aria-label="Radio Horizon on GitHub (opens in a new tab)"
 		>
-			<Star class="h-5 w-5" />
+			<Star
+				class="h-5 w-5 transition-colors group-hover:fill-[#eac54f] group-hover:text-[#eac54f] group-focus-visible:fill-[#eac54f] group-focus-visible:text-[#eac54f]"
+			/>
 			<span class="text-[9px] font-bold tracking-wider">GITHUB</span>
 		</a>
 		<button

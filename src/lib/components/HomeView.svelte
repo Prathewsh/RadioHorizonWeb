@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import type { GlobeInstance } from 'globe.gl';
+	import type { PerspectiveCamera } from 'three';
 	import { Settings, Search, Radio } from 'lucide-svelte';
 	import {
 		appendUniqueStations,
@@ -14,8 +16,7 @@
 	let globeContainer: HTMLDivElement | undefined = $state();
 	let spectrumCanvas: HTMLCanvasElement | undefined = $state();
 	const atmosphereAltitude = 0.18;
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	let globeInstance: any = null;
+	let globeInstance: (GlobeInstance & { _destructor?: () => void }) | null = null;
 
 	let preferredCountry = $derived(radioStore.settings.preferredCountries[0]);
 	let preferredLanguages = $derived(radioStore.settings.preferredLanguages);
@@ -54,7 +55,9 @@
 		const country = preferredCountry;
 		const languages = [...preferredLanguages];
 		const currentId = radioStore.currentStation?.stationuuid;
-		const localCount = preferredStations.filter((station) => station.stationuuid !== currentId).length;
+		const localCount = preferredStations.filter(
+			(station) => station.stationuuid !== currentId
+		).length;
 		suggestedStations = [];
 		suggestionError = false;
 		if (!hasPreferences || localCount >= 2) {
@@ -157,7 +160,7 @@
 		let resizeObserver: ResizeObserver | null = null;
 		let destroyed = false;
 
-		(async () => {
+		void (async () => {
 			if (!globeContainer) return;
 			const GlobeModule = await import('globe.gl');
 			if (destroyed || !globeContainer) return;
@@ -179,9 +182,7 @@
 				.pointLng((d: object) => (d as RadioStation).geo_long ?? 0)
 				.pointColor((d: object) => {
 					const st = d as RadioStation;
-					return radioStore.currentStation?.stationuuid === st.stationuuid
-						? '#FFFFFF'
-						: '#00FF7F';
+					return radioStore.currentStation?.stationuuid === st.stationuuid ? '#FFFFFF' : '#00FF7F';
 				})
 				.pointAltitude((d: object) => {
 					const st = d as RadioStation;
@@ -209,7 +210,7 @@
 				controls.enableDamping = true;
 			}
 
-			const camera = globeInstance.camera();
+			const camera = globeInstance.camera() as PerspectiveCamera;
 			const desktopLayout = window.matchMedia('(min-width: 64rem)');
 			const positionGlobe = (canvasWidth: number, canvasHeight: number) => {
 				const offset = desktopLayout.matches ? Math.round(canvasWidth * 0.06) : 0;
@@ -264,7 +265,9 @@
 	></div>
 
 	<!-- Top Header -->
-	<header class="pointer-events-none relative z-10 flex w-full items-start justify-between px-5 pt-4 lg:items-center lg:pr-3">
+	<header
+		class="pointer-events-none relative z-10 flex w-full items-start justify-between px-5 pt-4 lg:items-center lg:pr-3"
+	>
 		<div>
 			<p class="text-[11px] font-bold tracking-[0.2em] text-[#00FF7F] uppercase">RADIO</p>
 			<h1 class="text-[28px] leading-tight font-bold tracking-tight text-white">
@@ -313,7 +316,9 @@
 		class="pointer-events-none relative z-10 mt-2 flex w-[calc(100%_-_2.5rem)] max-w-2xl flex-1 flex-col items-center justify-end lg:mt-3 lg:min-h-[560px] lg:w-full lg:max-w-none lg:items-end lg:pr-3"
 	>
 		<!-- Right Column: Signal Analyzer + Desktop Spectrum & Nearby -->
-		<div class="flex w-full flex-col items-center lg:w-[360px] lg:flex-1 lg:items-stretch lg:justify-between lg:gap-5">
+		<div
+			class="flex w-full flex-col items-center lg:w-[360px] lg:flex-1 lg:items-stretch lg:justify-between lg:gap-5"
+		>
 			<!-- Signal Analyzer Card -->
 			<div
 				class="w-full max-w-sm rounded-2xl border border-white/10 bg-[#141419]/80 p-5 shadow-2xl backdrop-blur-md lg:pointer-events-auto lg:max-w-none lg:bg-[#141419]"

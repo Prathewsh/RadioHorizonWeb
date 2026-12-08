@@ -9,7 +9,9 @@
 	);
 </script>
 
-<div class="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-5 pt-6 pb-36 lg:max-w-7xl lg:px-8 lg:pb-16">
+<div
+	class="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-5 pt-6 pb-36 lg:max-w-7xl lg:px-8 lg:pb-16"
+>
 	<!-- Header -->
 	<header>
 		<p class="text-[11px] font-bold tracking-[0.2em] text-[#00FF7F] uppercase">YOUR LIBRARY</p>
