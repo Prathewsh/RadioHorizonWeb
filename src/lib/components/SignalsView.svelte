@@ -48,7 +48,7 @@
 	});
 </script>
 
-<div class="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-5 pt-6 pb-36">
+<div class="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-5 pt-6 pb-36 lg:max-w-7xl lg:px-8 lg:pb-16">
 	<!-- Header -->
 	<header>
 		<p class="text-[11px] font-bold tracking-[0.2em] text-[#00FF7F] uppercase">GLOBAL</p>
@@ -93,7 +93,8 @@
 				No stations match your current filter.
 			</div>
 		{:else}
-			{#each filteredStations.slice(0, 120) as station (station.stationuuid)}
+			<div class="divide-y divide-white/[0.04] lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0">
+				{#each filteredStations.slice(0, 120) as station (station.stationuuid)}
 				{@const isCurrent = radioStore.currentStation?.stationuuid === station.stationuuid}
 				{@const wishlisted = radioStore.isWishlisted(station.stationuuid)}
 				<div class="flex items-center justify-between gap-3 py-4">
@@ -144,7 +145,8 @@
 						</button>
 					</div>
 				</div>
-			{/each}
+				{/each}
+			</div>
 		{/if}
 	</div>
 </div>

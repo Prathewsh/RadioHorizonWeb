@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Home, Radio, Heart } from 'lucide-svelte';
+	import { Home, Radio, Heart, Globe, Settings } from 'lucide-svelte';
 	import { radioStore } from '#lib/radio.svelte';
 	import type { ActiveTab } from '#lib/types';
 
@@ -10,8 +10,9 @@
 	];
 </script>
 
+<!-- Mobile: Floating Bottom Pill -->
 <nav
-	class="fixed bottom-5 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-around rounded-full border border-white/10 bg-[#1E1E24]/95 px-4 py-2.5 shadow-2xl backdrop-blur-md"
+	class="fixed bottom-5 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-around rounded-full border border-white/10 bg-[#1E1E24]/95 px-4 py-2.5 shadow-2xl backdrop-blur-md lg:hidden"
 	aria-label="Primary Navigation"
 >
 	{#each tabs as tab (tab.id)}
@@ -38,3 +39,49 @@
 		</button>
 	{/each}
 </nav>
+
+<!-- Desktop: Left Sidebar Rail -->
+<aside
+	class="fixed top-0 left-0 z-40 hidden h-screen w-20 flex-col items-center border-r border-white/[0.06] bg-[#141419] py-6 lg:flex"
+	aria-label="Desktop Navigation"
+>
+	<div
+		class="flex h-11 w-11 items-center justify-center rounded-full border border-[#00FF7F]/40 bg-[#0a1c11] text-[#00FF7F]"
+	>
+		<Globe class="h-5 w-5" />
+	</div>
+
+	<nav class="mt-10 flex w-full flex-col items-center gap-3 px-2.5">
+		{#each tabs as tab (tab.id)}
+			{@const isActive = radioStore.activeTab === tab.id}
+			<button
+				type="button"
+				onclick={() => (radioStore.activeTab = tab.id)}
+				class="flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl py-3 transition-colors {isActive
+					? 'bg-[#0a1c11] text-[#00FF7F]'
+					: 'text-[#888888] hover:bg-[#1E1E24] hover:text-white'}"
+			>
+				{#if tab.id === 'home'}
+					<Home class="h-5 w-5" />
+				{:else if tab.id === 'signals'}
+					<Radio class="h-5 w-5" />
+				{:else}
+					<Heart class="h-5 w-5" />
+				{/if}
+				<span class="text-[9px] font-bold tracking-wider">{tab.label}</span>
+			</button>
+		{/each}
+	</nav>
+
+	<div class="mt-auto w-full px-2.5">
+		<button
+			type="button"
+			onclick={() => (radioStore.activeTab = 'settings')}
+			class="flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl py-3 text-[#888888] transition-colors hover:bg-[#1E1E24] hover:text-white"
+			aria-label="Preferences"
+		>
+			<Settings class="h-5 w-5" />
+			<span class="text-[9px] font-bold tracking-wider">SETTINGS</span>
+		</button>
+	</div>
+</aside>

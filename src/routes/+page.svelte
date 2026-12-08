@@ -13,7 +13,11 @@
 	});
 </script>
 
-<main class="min-h-screen bg-[#0F0F13] text-white">
+<main
+	class="min-h-screen bg-[#0F0F13] text-white {radioStore.activeTab !== 'settings'
+		? 'lg:pl-20'
+		: ''}"
+>
 	{#if radioStore.activeTab === 'home'}
 		<HomeView />
 	{:else if radioStore.activeTab === 'signals'}
