@@ -1,2 +1,31 @@
-<h1>Welcome to SvelteKit</h1>
-<p>Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation</p>
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { radioStore } from '#lib/radio.svelte';
+	import HomeView from '#lib/components/HomeView.svelte';
+	import SignalsView from '#lib/components/SignalsView.svelte';
+	import LibraryView from '#lib/components/LibraryView.svelte';
+	import SettingsView from '#lib/components/SettingsView.svelte';
+	import MiniPlayer from '#lib/components/MiniPlayer.svelte';
+	import BottomNavBar from '#lib/components/BottomNavBar.svelte';
+
+	onMount(() => {
+		radioStore.fetchStations();
+	});
+</script>
+
+<main class="min-h-screen bg-[#0F0F13] text-white">
+	{#if radioStore.activeTab === 'home'}
+		<HomeView />
+	{:else if radioStore.activeTab === 'signals'}
+		<SignalsView />
+	{:else if radioStore.activeTab === 'library'}
+		<LibraryView />
+	{:else if radioStore.activeTab === 'settings'}
+		<SettingsView />
+	{/if}
+
+	{#if radioStore.activeTab !== 'settings'}
+		<MiniPlayer />
+		<BottomNavBar />
+	{/if}
+</main>
