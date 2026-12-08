@@ -3,6 +3,62 @@ import type { ActiveTab, AppSettings, GlobeVisualMode, RadioStation } from './ty
 const SETTINGS_KEY = 'radio_horizon_settings';
 const WISHLIST_KEY = 'radio_horizon_wishlist';
 const HISTORY_KEY = 'radio_horizon_history';
+const SIGNALS_PAGE_SIZE = 100;
+const GLOBE_PAGE_SIZE = 1200;
+const RADIO_BROWSER_MIRRORS = [
+	'https://de1.api.radio-browser.info',
+	'https://de2.api.radio-browser.info',
+	'https://all.api.radio-browser.info'
+];
+
+export async function fetchSignalsPage(
+	offset: number,
+	filters = new URLSearchParams(),
+	signal?: AbortSignal
+): Promise<{ stations: RadioStation[]; nextOffset: number | null }> {
+	const query = new URLSearchParams(filters);
+	if (!query.has('order')) query.set('order', 'name');
+	if (!query.has('hidebroken')) query.set('hidebroken', 'false');
+	query.set('limit', String(SIGNALS_PAGE_SIZE));
+	query.set('offset', String(offset));
+	const path = filters.size ? '/search' : '';
+
+	for (const base of RADIO_BROWSER_MIRRORS) {
+		signal?.throwIfAborted();
+		try {
+			const timeout = AbortSignal.timeout(12_000);
+			const response = await fetch(`${base}/json/stations${path}?${query}`, {
+				signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+			});
+			if (!response.ok) continue;
+			const page = (await response.json()) as RadioStation[];
+			if (!Array.isArray(page)) continue;
+			return {
+				stations: page.filter(hasStationName),
+				nextOffset: page.length === SIGNALS_PAGE_SIZE ? offset + page.length : null
+			};
+		} catch {
+			signal?.throwIfAborted();
+			// Try the next mirror.
+		}
+	}
+	throw new Error('Unable to load radio signals');
+}
+
+function hasStationName(station: RadioStation): boolean {
+	return Boolean(station.name?.replace(/[\s\p{Cf}]/gu, ''));
+}
+
+export function appendUniqueStations(
+	current: RadioStation[],
+	incoming: RadioStation[]
+): RadioStation[] {
+	const stations = new Map(current.map((station) => [station.stationuuid, station]));
+	for (const station of incoming) {
+		if (!stations.has(station.stationuuid)) stations.set(station.stationuuid, station);
+	}
+	return [...stations.values()];
+}
 
 const DEFAULT_SETTINGS: AppSettings = {
 	globeMode: 'high_fidelity',
@@ -21,16 +77,18 @@ export const AVAILABLE_LANGUAGES = [
 	'Mandarin'
 ];
 
-export const AVAILABLE_COUNTRIES = [
-	'India',
-	'USA',
-	'UK',
-	'Germany',
-	'France',
-	'Japan',
-	'Brazil',
-	'UAE'
-];
+export const COUNTRY_LOCATIONS: Record<string, { code: string; lat: number; lng: number }> = {
+	India: { code: 'IN', lat: 20, lng: 78 },
+	USA: { code: 'US', lat: 39, lng: -98 },
+	UK: { code: 'GB', lat: 54, lng: -3 },
+	Germany: { code: 'DE', lat: 51, lng: 10 },
+	France: { code: 'FR', lat: 46, lng: 2 },
+	Japan: { code: 'JP', lat: 36, lng: 138 },
+	Brazil: { code: 'BR', lat: -10, lng: -53 },
+	UAE: { code: 'AE', lat: 24, lng: 54 }
+};
+
+export const AVAILABLE_COUNTRIES = Object.keys(COUNTRY_LOCATIONS);
 
 const COUNTRY_NAME_MAP: Record<string, string> = {
 	USA: 'United States',
@@ -38,7 +96,32 @@ const COUNTRY_NAME_MAP: Record<string, string> = {
 	UAE: 'United Arab Emirates'
 };
 
-export function getGlobeNodeLimit(mode: GlobeVisualMode): number {
+export function matchesCountry(station: RadioStation, country: string): boolean {
+	const code = COUNTRY_LOCATIONS[country]?.code;
+	if (code && station.countrycode) return station.countrycode.toUpperCase() === code;
+	const name = station.country?.trim().toLowerCase() ?? '';
+	return (
+		name === country.toLowerCase() ||
+		name.includes((COUNTRY_NAME_MAP[country] ?? country).toLowerCase())
+	);
+}
+
+export function applyStationPreferences(
+	filters: URLSearchParams,
+	country: string,
+	language: string
+): void {
+	const code = COUNTRY_LOCATIONS[country]?.code;
+	if (code) {
+		filters.set('countrycode', code);
+	} else if (country) {
+		filters.set('country', country);
+		filters.set('countryExact', 'true');
+	}
+	if (language) filters.set('language', language.toLowerCase());
+}
+
+export function getGlobeNodeLimit(mode: GlobeVisualMode): number | null {
 	switch (mode) {
 		case 'performance':
 			return 600;
@@ -46,7 +129,7 @@ export function getGlobeNodeLimit(mode: GlobeVisualMode): number {
 			return 1200;
 		case 'high_fidelity':
 		default:
-			return 2400;
+			return null;
 	}
 }
 
@@ -74,6 +157,13 @@ class RadioStore {
 	stations = $state<RadioStation[]>([]);
 	isLoadingStations = $state<boolean>(false);
 	stationsError = $state<string | null>(null);
+	directoryStations = $state<RadioStation[]>([]);
+	isLoadingDirectory = $state(false);
+	directoryError = $state<string | null>(null);
+	directoryHasMore = $state(true);
+
+	private directoryOffset = 0;
+	private globeRequest: AbortController | null = null;
 
 	currentStation = $state<RadioStation | null>(null);
 	isPlaying = $state<boolean>(false);
@@ -85,6 +175,34 @@ class RadioStore {
 	history = $state<RadioStation[]>(loadFromStorage(HISTORY_KEY, []));
 
 	private audio: HTMLAudioElement | null = null;
+	private audioContext: AudioContext | null = null;
+	private analyser: AnalyserNode | null = null;
+
+	getAudioAnalyser(): AnalyserNode | null {
+		return this.analyser;
+	}
+
+	private prepareAudioAnalyser(audio: HTMLAudioElement): void {
+		if (typeof AudioContext === 'undefined') return;
+		if (!this.audioContext) {
+			try {
+				const context = new AudioContext();
+				const analyser = context.createAnalyser();
+				analyser.fftSize = 2048;
+				analyser.smoothingTimeConstant = 0.75;
+				const source = context.createMediaElementSource(audio);
+				source.connect(context.destination);
+				source.connect(analyser);
+				this.audioContext = context;
+				this.analyser = analyser;
+			} catch {
+				return;
+			}
+		}
+		if (this.audioContext.state !== 'running') {
+			void this.audioContext.resume().catch(() => {});
+		}
+	}
 
 	private ensureAudio(): HTMLAudioElement | null {
 		if (typeof window === 'undefined') return null;
@@ -97,6 +215,10 @@ class RadioStore {
 				this.playbackError = null;
 			});
 			this.audio.addEventListener('pause', () => {
+				this.isPlaying = false;
+				this.isBuffering = false;
+			});
+			this.audio.addEventListener('ended', () => {
 				this.isPlaying = false;
 				this.isBuffering = false;
 			});
@@ -113,38 +235,78 @@ class RadioStore {
 	}
 
 	async fetchStations(): Promise<void> {
+		this.globeRequest?.abort();
+		const request = new AbortController();
+		this.globeRequest = request;
 		this.isLoadingStations = true;
 		this.stationsError = null;
 		const limit = getGlobeNodeLimit(this.settings.globeMode);
+		const pageSize = limit ?? GLOBE_PAGE_SIZE;
+		const sort =
+			limit === null
+				? 'order=name&hidebroken=false'
+				: 'order=clickcount&reverse=true&hidebroken=true';
 
-		const mirrors = [
-			'https://de1.api.radio-browser.info',
-			'https://at1.api.radio-browser.info',
-			'https://nl1.api.radio-browser.info'
-		];
+		try {
+			for (const base of RADIO_BROWSER_MIRRORS) {
+				try {
+					const mapped = new Map<string, RadioStation>();
+					for (let offset = 0; ; offset += pageSize) {
+						const url = `${base}/json/stations/search?has_geo_info=true&${sort}&limit=${pageSize}&offset=${offset}`;
+						const res = await fetch(url, {
+							signal: AbortSignal.any([request.signal, AbortSignal.timeout(8_000)])
+						});
+						if (!res.ok) throw new Error('Station request failed');
+						const page = (await res.json()) as RadioStation[];
+						if (request.signal.aborted) return;
 
-		for (const base of mirrors) {
-			try {
-				const url = `${base}/json/stations/search?has_geo_info=true&limit=${limit}&order=clickcount&reverse=true&hidebroken=true`;
-				const res = await fetch(url);
-				if (!res.ok) continue;
-				const data = (await res.json()) as RadioStation[];
-				this.stations = data.filter(
-					(s) =>
-						s.geo_lat !== null &&
-						s.geo_long !== null &&
-						(s.url_resolved || s.url) &&
-						s.name?.trim().length > 0
-				);
+						for (const station of page) {
+							const { geo_lat: lat, geo_long: lng } = station;
+							if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+								continue;
+							}
+							if (Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
+							if (
+								!hasStationName(station) ||
+								(limit !== null && !(station.url_resolved || station.url))
+							) {
+								continue;
+							}
+							mapped.set(station.stationuuid, station);
+						}
+						if (limit !== null || page.length < pageSize) break;
+					}
+					this.stations = [...mapped.values()];
+					return;
+				} catch {
+					if (request.signal.aborted) return;
+					// Restart on the next mirror so offsets stay within one catalog.
+				}
+			}
+			this.stationsError = 'Unable to load radio signals';
+		} finally {
+			if (this.globeRequest === request) {
+				this.globeRequest = null;
 				this.isLoadingStations = false;
-				return;
-			} catch {
-				// try next mirror
 			}
 		}
+	}
 
-		this.stationsError = 'Unable to load radio signals';
-		this.isLoadingStations = false;
+	async loadMoreSignals(): Promise<void> {
+		if (this.isLoadingDirectory || !this.directoryHasMore) return;
+		this.isLoadingDirectory = true;
+		this.directoryError = null;
+
+		try {
+			const page = await fetchSignalsPage(this.directoryOffset);
+			this.directoryStations = appendUniqueStations(this.directoryStations, page.stations);
+			this.directoryHasMore = page.nextOffset !== null;
+			if (page.nextOffset !== null) this.directoryOffset = page.nextOffset;
+		} catch {
+			this.directoryError = 'Unable to load radio signals';
+		} finally {
+			this.isLoadingDirectory = false;
+		}
 	}
 
 	playStation(station: RadioStation): void {
@@ -162,6 +324,7 @@ class RadioStore {
 		this.playbackError = null;
 
 		const streamUrl = station.url_resolved || station.url;
+		this.prepareAudioAnalyser(audio);
 		audio.src = streamUrl;
 		audio.play().catch(() => {
 			this.isBuffering = false;
@@ -182,6 +345,7 @@ class RadioStore {
 			this.isBuffering = false;
 		} else {
 			this.isBuffering = true;
+			this.prepareAudioAnalyser(audio);
 			audio.play().catch(() => {
 				this.isBuffering = false;
 				this.playbackError = 'Unable to resume stream';
@@ -269,11 +433,7 @@ class RadioStore {
 			if (!langMatch) return false;
 		}
 		if (preferredCountries.length > 0) {
-			const stationCountry = (station.country || '').toLowerCase();
-			const countryMatch = preferredCountries.some((c) => {
-				const mapped = (COUNTRY_NAME_MAP[c] || c).toLowerCase();
-				return stationCountry.includes(mapped) || stationCountry.includes(c.toLowerCase());
-			});
+			const countryMatch = preferredCountries.some((country) => matchesCountry(station, country));
 			if (!countryMatch) return false;
 		}
 		return true;

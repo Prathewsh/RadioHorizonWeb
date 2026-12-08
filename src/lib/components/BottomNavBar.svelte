@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Home, Radio, Heart, Globe, Settings } from 'lucide-svelte';
+	import { Home, Radio, Heart, Globe, Settings, Star } from 'lucide-svelte';
 	import { radioStore } from '#lib/radio.svelte';
 	import type { ActiveTab } from '#lib/types';
 
@@ -74,6 +74,16 @@
 	</nav>
 
 	<div class="mt-auto w-full px-2.5">
+		<a
+			href="https://github.com/Prathewsh/RadioHorizonWeb"
+			target="_blank"
+			rel="noopener noreferrer"
+			class="flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl py-3 text-[#888888] transition-colors hover:bg-[#1E1E24] hover:text-white"
+			aria-label="Radio Horizon on GitHub (opens in a new tab)"
+		>
+			<Star class="h-5 w-5" />
+			<span class="text-[9px] font-bold tracking-wider">GITHUB</span>
+		</a>
 		<button
 			type="button"
 			onclick={() => (radioStore.activeTab = 'settings')}

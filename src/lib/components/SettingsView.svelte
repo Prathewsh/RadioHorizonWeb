@@ -8,6 +8,7 @@
 	import type { GlobeVisualMode } from '#lib/types';
 
 	let feedbackMessage = $state<string | null>(null);
+	let fidelityDialog: HTMLDialogElement | undefined = $state();
 
 	const globeOptions: { id: GlobeVisualMode; title: string; subtitle: string }[] = [
 		{
@@ -23,7 +24,7 @@
 		{
 			id: 'high_fidelity',
 			title: 'High Fidelity',
-			subtitle: 'Premium 3D experience. Maximum signal visibility.'
+			subtitle: 'Show every station with map coordinates.'
 		}
 	];
 
@@ -32,6 +33,15 @@
 		setTimeout(() => {
 			feedbackMessage = null;
 		}, 2200);
+	}
+
+	function selectGlobeMode(mode: GlobeVisualMode) {
+		if (radioStore.settings.globeMode === mode) return;
+		if (mode === 'high_fidelity') {
+			fidelityDialog?.showModal();
+			return;
+		}
+		radioStore.setGlobeMode(mode);
 	}
 </script>
 
@@ -65,7 +75,7 @@
 				{@const selected = radioStore.settings.globeMode === opt.id}
 				<button
 					type="button"
-					onclick={() => radioStore.setGlobeMode(opt.id)}
+					onclick={() => selectGlobeMode(opt.id)}
 					class="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.02]"
 				>
 					<div>
@@ -171,3 +181,31 @@
 		</div>
 	</section>
 </div>
+
+<dialog
+	bind:this={fidelityDialog}
+	aria-labelledby="fidelity-dialog-title"
+	aria-describedby="fidelity-dialog-description"
+	class="m-auto w-[calc(100%-2.5rem)] max-w-sm rounded-2xl border border-white/10 bg-[#141419] p-5 text-white shadow-2xl backdrop:bg-black/60"
+>
+	<h2 id="fidelity-dialog-title" class="text-lg font-bold">Enable High Fidelity?</h2>
+	<p id="fidelity-dialog-description" class="mt-2 text-sm text-[#B0B0B0]">
+		High Fidelity loads every station with map coordinates. Loading may take longer, and the globe
+		may run more slowly, especially on older devices.
+	</p>
+	<form method="dialog" class="mt-5 flex flex-wrap justify-end gap-2">
+		<button
+			type="submit"
+			class="cursor-pointer rounded-full bg-[#24242C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#303039]"
+		>
+			Cancel
+		</button>
+		<button
+			type="submit"
+			onclick={() => radioStore.setGlobeMode('high_fidelity')}
+			class="cursor-pointer rounded-full bg-[#00FF7F] px-4 py-2 text-sm font-semibold text-[#0F0F13] hover:bg-[#36FF9B]"
+		>
+			Enable High Fidelity
+		</button>
+	</form>
+</dialog>

@@ -1,15 +1,46 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { Settings, Search, Radio } from 'lucide-svelte';
-	import { radioStore } from '#lib/radio.svelte';
+	import {
+		appendUniqueStations,
+		applyStationPreferences,
+		COUNTRY_LOCATIONS,
+		fetchSignalsPage,
+		matchesCountry,
+		radioStore
+	} from '#lib/radio.svelte';
 	import type { RadioStation } from '#lib/types';
 
 	let globeContainer: HTMLDivElement | undefined = $state();
+	let spectrumCanvas: HTMLCanvasElement | undefined = $state();
+	const atmosphereAltitude = 0.18;
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	let globeInstance: any = null;
 
+	let preferredCountry = $derived(radioStore.settings.preferredCountries[0]);
+	let preferredLanguages = $derived(radioStore.settings.preferredLanguages);
+	let hasPreferences = $derived(Boolean(preferredCountry || preferredLanguages.length));
+	let suggestedStations = $state<RadioStation[]>([]);
+	let loadingSuggestions = $state(false);
+	let suggestionError = $state(false);
+
+	let preferredStations = $derived(
+		hasPreferences
+			? radioStore.stations.filter(
+					(station) =>
+						radioStore.matchesPreferences(station) &&
+						(!preferredCountry || matchesCountry(station, preferredCountry))
+				)
+			: []
+	);
+
 	let nearbyStations = $derived.by(() => {
 		const current = radioStore.currentStation;
+		if (hasPreferences) {
+			return appendUniqueStations(preferredStations, suggestedStations)
+				.filter((station) => station.stationuuid !== current?.stationuuid)
+				.slice(0, 2);
+		}
 		if (current) {
 			const sameCountry = radioStore.stations.filter(
 				(s) => s.country === current.country && s.stationuuid !== current.stationuuid
@@ -17,6 +48,109 @@
 			if (sameCountry.length >= 2) return sameCountry.slice(0, 2);
 		}
 		return radioStore.stations.slice(0, 2);
+	});
+
+	$effect(() => {
+		const country = preferredCountry;
+		const languages = [...preferredLanguages];
+		const currentId = radioStore.currentStation?.stationuuid;
+		const localCount = preferredStations.filter((station) => station.stationuuid !== currentId).length;
+		suggestedStations = [];
+		suggestionError = false;
+		if (!hasPreferences || localCount >= 2) {
+			loadingSuggestions = false;
+			return;
+		}
+
+		const request = new AbortController();
+		loadingSuggestions = true;
+		void loadSuggestions(country, languages, currentId, request.signal);
+		return () => request.abort();
+	});
+
+	async function loadSuggestions(
+		country: string | undefined,
+		languages: string[],
+		currentId: string | undefined,
+		signal: AbortSignal
+	) {
+		try {
+			let matches: RadioStation[] = [];
+			for (const language of languages.length ? languages : ['']) {
+				const filters = new URLSearchParams({
+					order: 'clickcount',
+					reverse: 'true',
+					hidebroken: 'true'
+				});
+				applyStationPreferences(filters, country ?? '', language);
+				const page = await fetchSignalsPage(0, filters, signal);
+				if (signal.aborted) return;
+				const eligible = page.stations.filter(
+					(station) =>
+						station.stationuuid !== currentId &&
+						(station.url_resolved || station.url) &&
+						radioStore.matchesPreferences(station) &&
+						(!country || matchesCountry(station, country))
+				);
+				matches = appendUniqueStations(matches, eligible);
+				suggestedStations = matches;
+				if (matches.length >= 2) break;
+			}
+		} catch {
+			if (!signal.aborted) suggestionError = true;
+		} finally {
+			if (!signal.aborted) loadingSuggestions = false;
+		}
+	}
+
+	$effect(() => {
+		const canvas = spectrumCanvas;
+		if (!canvas || !radioStore.isPlaying || radioStore.isBuffering) return;
+		const analyser = radioStore.getAudioAnalyser();
+		const context = canvas.getContext('2d');
+		if (!analyser || !context) return;
+
+		const { width, height } = canvas;
+		const samples = new Uint8Array(analyser.frequencyBinCount);
+		const barCount = 32;
+		const barWidth = width / barCount;
+		const hzPerBin = analyser.context.sampleRate / analyser.fftSize;
+		const bands = Array.from({ length: barCount + 1 }, (_, index) =>
+			Math.min(samples.length, Math.floor((50 * 240 ** (index / barCount)) / hzPerBin))
+		);
+		const gradient = context.createLinearGradient(0, 0, 0, height);
+		gradient.addColorStop(0, '#00FF7F');
+		gradient.addColorStop(1, '#006B3C');
+		context.fillStyle = gradient;
+
+		let frame = 0;
+		function draw() {
+			if (!context || !analyser) return;
+			analyser.getByteFrequencyData(samples);
+			context.clearRect(0, 0, width, height);
+			for (let index = 0; index < barCount; index++) {
+				const start = bands[index];
+				const end = Math.max(start + 1, bands[index + 1]);
+				let peak = 0;
+				for (let bin = start; bin < end && bin < samples.length; bin++) {
+					peak = Math.max(peak, samples[bin]);
+				}
+				const barHeight = (peak / 255) * height;
+				context.fillRect(index * barWidth, height - barHeight, barWidth - 4, barHeight);
+			}
+			frame = requestAnimationFrame(draw);
+		}
+
+		const observer = new ResizeObserver(([entry]) => {
+			cancelAnimationFrame(frame);
+			if (entry.contentRect.width > 0) frame = requestAnimationFrame(draw);
+		});
+		observer.observe(canvas);
+		return () => {
+			observer.disconnect();
+			cancelAnimationFrame(frame);
+			context.clearRect(0, 0, width, height);
+		};
 	});
 
 	onMount(() => {
@@ -40,7 +174,7 @@
 				.bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
 				.showAtmosphere(true)
 				.atmosphereColor('#00FF7F')
-				.atmosphereAltitude(0.18)
+				.atmosphereAltitude(atmosphereAltitude)
 				.pointLat((d: object) => (d as RadioStation).geo_lat ?? 0)
 				.pointLng((d: object) => (d as RadioStation).geo_long ?? 0)
 				.pointColor((d: object) => {
@@ -71,21 +205,35 @@
 			const controls = globeInstance.controls();
 			if (controls) {
 				controls.autoRotate = true;
-				controls.autoRotateSpeed = 0.45;
+				controls.autoRotateSpeed = 0.2;
 				controls.enableDamping = true;
 			}
 
-			globeInstance.pointOfView({ lat: 20, lng: 78, altitude: 2.1 });
+			const camera = globeInstance.camera();
+			const desktopLayout = window.matchMedia('(min-width: 64rem)');
+			const positionGlobe = (canvasWidth: number, canvasHeight: number) => {
+				const offset = desktopLayout.matches ? Math.round(canvasWidth * 0.06) : 0;
+				camera.setViewOffset(canvasWidth, canvasHeight, offset, 0, canvasWidth, canvasHeight);
+				return canvasWidth - offset * 2;
+			};
+			const fitWidth = positionGlobe(width, height);
+			const verticalHalfFov = (camera.getEffectiveFOV() * Math.PI) / 360;
+			const limitingHalfFov = Math.atan(Math.tan(verticalHalfFov) * Math.min(1, fitWidth / height));
+			// Altitude is measured from the surface in globe radii.
+			const altitude = (1 + atmosphereAltitude) / Math.sin(limitingHalfFov) - 1;
+			const { lat, lng } = COUNTRY_LOCATIONS[preferredCountry] ?? COUNTRY_LOCATIONS.India;
+			globeInstance.pointOfView({ lat, lng, altitude });
 
 			if (radioStore.stations.length > 0) {
 				globeInstance.pointsData(radioStore.stations);
 			}
 
 			resizeObserver = new ResizeObserver(() => {
-				if (globeInstance && globeContainer) {
-					globeInstance.width(globeContainer.clientWidth);
-					globeInstance.height(globeContainer.clientHeight);
-				}
+				if (!globeInstance || !globeContainer) return;
+				const { clientWidth, clientHeight } = globeContainer;
+				if (!clientWidth || !clientHeight) return;
+				globeInstance.width(clientWidth).height(clientHeight);
+				positionGlobe(clientWidth, clientHeight);
 			});
 			resizeObserver.observe(globeContainer);
 		})();
@@ -109,22 +257,29 @@
 	});
 </script>
 
-<div class="relative flex min-h-screen flex-col items-center px-5 pt-6 pb-32 lg:px-8 lg:pb-10">
+<div class="relative isolate flex min-h-screen flex-col items-center pb-32 lg:pb-10">
+	<div
+		bind:this={globeContainer}
+		class="fixed inset-0 z-0 cursor-grab active:cursor-grabbing [&>div]:absolute [&>div]:inset-0"
+	></div>
+
 	<!-- Top Header -->
-	<header class="flex w-full max-w-2xl items-center justify-between lg:max-w-7xl">
+	<header class="pointer-events-none relative z-10 flex w-full items-start justify-between px-5 pt-4 lg:items-center lg:pr-3">
 		<div>
 			<p class="text-[11px] font-bold tracking-[0.2em] text-[#00FF7F] uppercase">RADIO</p>
 			<h1 class="text-[28px] leading-tight font-bold tracking-tight text-white">
 				Horizon Explorer
 			</h1>
+			{#if radioStore.settings.globeMode === 'high_fidelity'}
+				<p class="mt-1 text-xs font-medium text-[#00FF7F]">High Fidelity mode enabled</p>
+			{/if}
 		</div>
 
 		<!-- Desktop Center Hint Pill -->
-		<div class="hidden lg:block">
+		<div class="hidden lg:block lg:w-[360px]">
 			<div
-				class="inline-flex items-center gap-2 rounded-full border border-white/5 bg-[#1E1E24]/90 px-4 py-2"
+				class="flex w-full items-center justify-center rounded-full border border-white/5 bg-[#1E1E24]/90 px-3 py-2"
 			>
-				<Search class="h-3.5 w-3.5 text-[#00FF7F]" />
 				<span class="text-[11px] font-semibold tracking-[0.14em] text-[#888888] uppercase">
 					SCROLL TO ZOOM · DRAG TO LOCATE SIGNALS
 				</span>
@@ -134,7 +289,7 @@
 		<button
 			type="button"
 			onclick={() => (radioStore.activeTab = 'settings')}
-			class="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#1E1E24] text-[#888888] transition-colors hover:bg-[#2A2A32] hover:text-white lg:hidden"
+			class="pointer-events-auto flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#1E1E24] text-[#888888] transition-colors hover:bg-[#2A2A32] hover:text-white lg:hidden"
 			aria-label="Preferences"
 		>
 			<Settings class="h-5 w-5" />
@@ -142,7 +297,7 @@
 	</header>
 
 	<!-- Mobile Hint Pill -->
-	<div class="mt-6 lg:hidden">
+	<div class="pointer-events-none relative z-10 mt-6 lg:hidden">
 		<div
 			class="inline-flex items-center gap-2 rounded-full border border-white/5 bg-[#1E1E24]/90 px-4 py-2"
 		>
@@ -153,39 +308,15 @@
 		</div>
 	</div>
 
-	<!-- Main Content: Mobile stacked, Desktop 2-column -->
+	<!-- Signal panels -->
 	<div
-		class="mt-2 flex w-full max-w-2xl flex-1 flex-col items-center justify-center lg:mt-6 lg:grid lg:max-w-7xl lg:grid-cols-[1fr_360px] lg:items-stretch lg:gap-6"
+		class="pointer-events-none relative z-10 mt-2 flex w-[calc(100%_-_2.5rem)] max-w-2xl flex-1 flex-col items-center justify-end lg:mt-3 lg:min-h-[560px] lg:w-full lg:max-w-none lg:items-end lg:pr-3"
 	>
-		<!-- Left: 3D Globe -->
-		<div
-			class="relative flex w-full flex-col items-center justify-center lg:rounded-3xl lg:border lg:border-white/[0.06] lg:bg-[#141419]/60 lg:p-6"
-		>
-			<!-- Desktop subtle corner brackets -->
-			<span
-				class="pointer-events-none absolute top-4 left-4 hidden h-5 w-5 border-t-2 border-l-2 border-[#00FF7F]/40 lg:block"
-			></span>
-			<span
-				class="pointer-events-none absolute top-4 right-4 hidden h-5 w-5 border-t-2 border-r-2 border-[#00FF7F]/40 lg:block"
-			></span>
-			<span
-				class="pointer-events-none absolute bottom-4 left-4 hidden h-5 w-5 border-b-2 border-l-2 border-[#00FF7F]/40 lg:block"
-			></span>
-			<span
-				class="pointer-events-none absolute right-4 bottom-4 hidden h-5 w-5 border-r-2 border-b-2 border-[#00FF7F]/40 lg:block"
-			></span>
-
-			<div
-				bind:this={globeContainer}
-				class="h-[380px] w-full max-w-[460px] cursor-grab active:cursor-grabbing sm:h-[440px] lg:h-[560px] lg:max-w-[680px]"
-			></div>
-		</div>
-
 		<!-- Right Column: Signal Analyzer + Desktop Spectrum & Nearby -->
-		<div class="flex w-full flex-col items-center lg:items-stretch lg:justify-between lg:gap-5">
+		<div class="flex w-full flex-col items-center lg:w-[360px] lg:flex-1 lg:items-stretch lg:justify-between lg:gap-5">
 			<!-- Signal Analyzer Card -->
 			<div
-				class="pointer-events-none relative z-10 -mt-20 w-full max-w-sm rounded-2xl border border-white/10 bg-[#141419]/80 p-5 shadow-2xl backdrop-blur-md lg:pointer-events-auto lg:mt-0 lg:max-w-none lg:bg-[#141419]"
+				class="w-full max-w-sm rounded-2xl border border-white/10 bg-[#141419]/80 p-5 shadow-2xl backdrop-blur-md lg:pointer-events-auto lg:max-w-none lg:bg-[#141419]"
 			>
 				<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">
 					SIGNAL ANALYZER
@@ -197,6 +328,8 @@
 						LIVE - {radioStore.currentStation.name}
 					{:else if radioStore.isLoadingStations}
 						SCANNING GLOBAL FREQUENCIES...
+					{:else if radioStore.stationsError}
+						{radioStore.stationsError}
 					{:else}
 						READY - SELECT NODE ON GLOBE
 					{/if}
@@ -213,7 +346,7 @@
 
 				<div class="mt-3 space-y-0.5">
 					<p class="text-[11px] font-medium tracking-[0.1em] text-[#888888] uppercase">
-						{radioStore.stations.length} ACTIVE NODES MAPPED
+						{radioStore.stations.length} SIGNALS MAPPED
 					</p>
 					<p class="text-[10px] font-semibold tracking-[0.12em] text-[#1E5D3B] uppercase">
 						FOR FULL LIST VISIT STATION SECTIONS
@@ -223,39 +356,28 @@
 
 			<!-- Desktop Only: Spectrum Card -->
 			<div
-				class="hidden rounded-2xl border border-white/[0.06] bg-[#141419] p-5 lg:block"
+				class="pointer-events-auto hidden rounded-2xl border border-white/[0.06] bg-[#141419] p-5 lg:block"
 			>
 				<div class="flex items-center justify-between">
 					<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">SPECTRUM</p>
 					<span class="text-[10px] font-semibold tracking-wider text-[#666666] uppercase">
-						{radioStore.isPlaying ? 'LIVE' : 'IDLE'}
+						{radioStore.isBuffering ? 'BUFFERING' : radioStore.isPlaying ? 'LIVE' : 'IDLE'}
 					</span>
 				</div>
-				<div class="mt-4 h-16 w-full">
-					<svg viewBox="0 0 300 60" class="h-full w-full" preserveAspectRatio="none">
-						<defs>
-							<linearGradient id="specGrad" x1="0" y1="0" x2="0" y2="1">
-								<stop offset="0%" stop-color="#00FF7F" stop-opacity="0.35" />
-								<stop offset="100%" stop-color="#00FF7F" stop-opacity="0" />
-							</linearGradient>
-						</defs>
-						<path
-							d="M0,35 Q35,20 70,35 T140,30 T210,38 T280,25 L300,32 L300,60 L0,60 Z"
-							fill="url(#specGrad)"
-						/>
-						<path
-							d="M0,35 Q35,20 70,35 T140,30 T210,38 T280,25 L300,32"
-							fill="none"
-							stroke="#00FF7F"
-							stroke-width="2"
-						/>
-					</svg>
-				</div>
+				<canvas
+					bind:this={spectrumCanvas}
+					width="640"
+					height="128"
+					class="mt-4 h-16 w-full border-b border-[#00FF7F]/20"
+					aria-hidden="true"
+				></canvas>
 			</div>
 
-			<!-- Desktop Only: Nearby Signals Card -->
+			<!-- Nearby Signals Card -->
 			<div
-				class="hidden flex-1 flex-col justify-between rounded-2xl border border-white/[0.06] bg-[#141419] p-5 lg:flex"
+				class="pointer-events-auto flex-1 flex-col justify-between rounded-2xl border border-white/[0.06] bg-[#141419] p-5 lg:flex {hasPreferences
+					? 'mt-3 flex w-full max-w-sm lg:mt-0 lg:max-w-none'
+					: 'hidden'}"
 			>
 				<div>
 					<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">
@@ -263,7 +385,15 @@
 					</p>
 					<div class="mt-3 space-y-2.5">
 						{#if nearbyStations.length === 0}
-							<p class="text-xs text-[#666666]">Loading nearby stations...</p>
+							<p class="text-xs text-[#888888]">
+								{loadingSuggestions || (!hasPreferences && radioStore.isLoadingStations)
+									? 'Loading nearby stations…'
+									: suggestionError || (!hasPreferences && radioStore.stationsError)
+										? 'Unable to load nearby stations.'
+										: hasPreferences
+											? 'No signals match your preferences.'
+											: 'No nearby signals found.'}
+							</p>
 						{:else}
 							{#each nearbyStations as st (st.stationuuid)}
 								<button
