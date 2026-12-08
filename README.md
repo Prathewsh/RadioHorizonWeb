@@ -1,59 +1,54 @@
-# RadioHorizon
+# sv
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.1.8.
+Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
 
-## Development server
+## Creating a project
 
-To start a local development server, run:
+If you're seeing this, you've probably already done this step. Congrats!
 
-```bash
-ng serve
+```sh
+# create a new project
+npx sv create my-app
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+To recreate this project with the same configuration:
 
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
+```sh
+# recreate this project
+bun x sv@1.7.1 create --template minimal --types ts --add prettier eslint tailwindcss="plugins:typography,forms" sveltekit-adapter="adapter:vercel" --install bun RadioHorizonWeb
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Adding features
 
-```bash
-ng generate --help
+Add features to your project with `sv add`:
+
+```sh
+npx sv add
+```
+
+For example, to add Tailwind CSS:
+
+```sh
+npx sv add tailwindcss
+```
+
+## Developing
+
+Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+
+```sh
+npm run dev
+
+# or start the server and open the app in a new browser tab
+npm run dev -- --open
 ```
 
 ## Building
 
-To build the project run:
+To create a production version of your app:
 
-```bash
-ng build
+```sh
+npm run build
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+You can preview the production build with `npm run preview`.
