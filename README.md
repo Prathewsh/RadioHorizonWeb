@@ -2,6 +2,8 @@
 
 Radio Horizon Web is an internet radio player with a full-screen 3D globe, a searchable worldwide station directory, and live playback.
 
+![Radio Horizon](horizon.png)
+
 ## Features
 
 - **Home (Horizon Explorer).** Explore a slowly rotating 3D globe that fills the screen behind the controls. Drag to rotate, scroll or pinch to zoom, and select a station marker to tune in. Signal Analyzer shows the mapped station count and playback status.
