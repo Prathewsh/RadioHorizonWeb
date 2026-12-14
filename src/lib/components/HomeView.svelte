@@ -220,6 +220,8 @@
 	onMount(() => {
 		let resizeObserver: ResizeObserver | null = null;
 		let destroyed = false;
+		let onMouseEnter: (() => void) | null = null;
+		let onMouseLeave: (() => void) | null = null;
 
 		void (async () => {
 			if (!globeContainer) return;
@@ -241,18 +243,18 @@
 				.atmosphereAltitude(atmosphereAltitude)
 				.pointLat((d: object) => (d as RadioStation).geo_lat ?? 0)
 				.pointLng((d: object) => (d as RadioStation).geo_long ?? 0)
-				.pointColor((d: object) => {
-					const st = d as RadioStation;
-					return radioStore.currentStation?.stationuuid === st.stationuuid ? '#FFFFFF' : '#00FF7F';
-				})
-				.pointAltitude((d: object) => {
-					const st = d as RadioStation;
-					return radioStore.currentStation?.stationuuid === st.stationuuid ? 0.08 : 0.015;
-				})
+				.pointColor(() => '#00FF7F')
+				.pointAltitude(() => 0.002)
 				.pointRadius((d: object) => {
 					const st = d as RadioStation;
-					return radioStore.currentStation?.stationuuid === st.stationuuid ? 0.55 : 0.28;
+					return radioStore.currentStation?.stationuuid === st.stationuuid ? 0.24 : 0.16;
 				})
+				.ringLat((d: object) => (d as RadioStation).geo_lat ?? 0)
+				.ringLng((d: object) => (d as RadioStation).geo_long ?? 0)
+				.ringColor(() => (t: number) => `rgba(0, 255, 127, ${1 - t})`)
+				.ringMaxRadius(2.5)
+				.ringPropagationSpeed(2.2)
+				.ringRepeatPeriod(1100)
 				.pointLabel(
 					(d: object) =>
 						`<div style="background:#141419;color:#fff;padding:6px 10px;border-radius:8px;border:1px solid rgba(0,255,127,0.4);font-family:Figtree,sans-serif;font-size:12px;">
@@ -290,6 +292,15 @@
 				controls.enableDamping = true;
 			}
 
+			onMouseEnter = () => {
+				if (controls) controls.autoRotate = false;
+			};
+			onMouseLeave = () => {
+				if (controls) controls.autoRotate = true;
+			};
+			globeContainer.addEventListener('mouseenter', onMouseEnter);
+			globeContainer.addEventListener('mouseleave', onMouseLeave);
+
 			const camera = globeInstance.camera() as PerspectiveCamera;
 			const desktopLayout = window.matchMedia('(min-width: 64rem)');
 			const positionGlobe = (canvasWidth: number, canvasHeight: number) => {
@@ -322,6 +333,8 @@
 		return () => {
 			destroyed = true;
 			resizeObserver?.disconnect();
+			if (onMouseEnter) globeContainer?.removeEventListener('mouseenter', onMouseEnter);
+			if (onMouseLeave) globeContainer?.removeEventListener('mouseleave', onMouseLeave);
 			if (globeInstance && typeof globeInstance._destructor === 'function') {
 				globeInstance._destructor();
 			}
@@ -331,11 +344,13 @@
 	$effect(() => {
 		const stations = radioStore.stations;
 		const arcs = constellationArcs;
-		const _currentId = radioStore.currentStation?.stationuuid;
-		void _currentId;
+		const current = radioStore.currentStation;
+		const activeRings =
+			current && current.geo_lat != null && current.geo_long != null ? [current] : [];
 		if (globeInstance) {
 			globeInstance.pointsData(stations);
 			globeInstance.arcsData(arcs);
+			globeInstance.ringsData(activeRings);
 		}
 	});
 </script>
