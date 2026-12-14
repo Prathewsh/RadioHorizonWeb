@@ -338,7 +338,7 @@ class RadioStore {
 		});
 
 		this.addToHistory(station);
-		this.fetchStationWeather(station);
+		void this.fetchStationWeather(station);
 	}
 
 	private weatherCodeToLabel(code: number): string {
@@ -360,7 +360,10 @@ class RadioStore {
 				`https://api.open-meteo.com/v1/forecast?latitude=${station.geo_lat}&longitude=${station.geo_long}&current=temperature_2m,weather_code&timezone=auto`
 			);
 			if (!res.ok) return;
-			const data = await res.json();
+			const data = (await res.json()) as {
+				current?: { temperature_2m?: number; weather_code?: number };
+				timezone?: string;
+			};
 			if (this.currentStation?.stationuuid !== targetId) return;
 			if (data?.current && typeof data.current.temperature_2m === 'number') {
 				this.stationWeather = {
