@@ -169,6 +169,7 @@ class RadioStore {
 	private globeRequest: AbortController | null = null;
 
 	currentStation = $state<RadioStation | null>(null);
+	stationWeather = $state<{ temp: number; label: string; timezone: string } | null>(null);
 	isPlaying = $state<boolean>(false);
 	isBuffering = $state<boolean>(false);
 	playbackError = $state<string | null>(null);
@@ -337,6 +338,40 @@ class RadioStore {
 		});
 
 		this.addToHistory(station);
+		this.fetchStationWeather(station);
+	}
+
+	private weatherCodeToLabel(code: number): string {
+		if (code === 0) return 'Clear';
+		if (code <= 3) return 'Cloudy';
+		if (code <= 48) return 'Fog';
+		if (code <= 67) return 'Rain';
+		if (code <= 77) return 'Snow';
+		if (code <= 82) return 'Showers';
+		return 'Storm';
+	}
+
+	private async fetchStationWeather(station: RadioStation): Promise<void> {
+		this.stationWeather = null;
+		if (station.geo_lat == null || station.geo_long == null) return;
+		const targetId = station.stationuuid;
+		try {
+			const res = await fetch(
+				`https://api.open-meteo.com/v1/forecast?latitude=${station.geo_lat}&longitude=${station.geo_long}&current=temperature_2m,weather_code&timezone=auto`
+			);
+			if (!res.ok) return;
+			const data = await res.json();
+			if (this.currentStation?.stationuuid !== targetId) return;
+			if (data?.current && typeof data.current.temperature_2m === 'number') {
+				this.stationWeather = {
+					temp: Math.round(data.current.temperature_2m),
+					label: this.weatherCodeToLabel(Number(data.current.weather_code ?? 0)),
+					timezone: typeof data.timezone === 'string' ? data.timezone : 'UTC'
+				};
+			}
+		} catch {
+			// ignore weather fetch errors
+		}
 	}
 
 	playRandomStation(): void {
@@ -377,6 +412,7 @@ class RadioStore {
 			this.audio.src = '';
 		}
 		this.currentStation = null;
+		this.stationWeather = null;
 		this.isPlaying = false;
 		this.isBuffering = false;
 		this.playbackError = null;

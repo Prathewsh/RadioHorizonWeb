@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowLeft, Check } from 'lucide-svelte';
+	import { ArrowLeft, Check, Download } from 'lucide-svelte';
 	import { radioStore, AVAILABLE_LANGUAGES, AVAILABLE_COUNTRIES } from '#lib/radio.svelte';
 	import type { GlobeVisualMode } from '#lib/types';
 
@@ -133,6 +133,23 @@
 				</button>
 			{/each}
 		</div>
+	</section>
+
+	<!-- ANDROID APP -->
+	<section class="mt-8">
+		<h2 class="text-[11px] font-bold tracking-[0.18em] text-[#00FF7F] uppercase">MOBILE APP</h2>
+		<a
+			href="https://github.com/Prathewsh/RadioHorizon/releases"
+			target="_blank"
+			rel="noopener noreferrer"
+			class="mt-3 flex w-full items-center justify-between gap-4 rounded-2xl bg-[#141419] px-5 py-4 transition-colors hover:bg-white/[0.04]"
+		>
+			<div>
+				<p class="text-[15px] font-semibold text-white">Download Android App</p>
+				<p class="mt-0.5 text-xs text-[#666666]">Get the latest APK from GitHub Releases</p>
+			</div>
+			<Download class="h-5 w-5 shrink-0 text-[#00FF7F]" />
+		</a>
 	</section>
 
 	<!-- DANGER ZONE -->

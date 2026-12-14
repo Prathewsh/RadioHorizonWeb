@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Home, Radio, Heart, Globe, Settings, Star } from 'lucide-svelte';
+	import { Home, Radio, Heart, Globe, Settings, Star, Download } from 'lucide-svelte';
 	import { radioStore } from '#lib/radio.svelte';
 	import type { ActiveTab } from '#lib/types';
 
@@ -73,7 +73,17 @@
 		{/each}
 	</nav>
 
-	<div class="mt-auto w-full px-2.5">
+	<div class="mt-auto flex w-full flex-col gap-1 px-2.5">
+		<a
+			href="https://github.com/Prathewsh/RadioHorizon/releases"
+			target="_blank"
+			rel="noopener noreferrer"
+			class="flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl py-3 text-[#888888] transition-colors hover:bg-[#1E1E24] hover:text-[#00FF7F]"
+			aria-label="Download App"
+		>
+			<Download class="h-5 w-5" />
+			<span class="text-[9px] font-bold tracking-wider">APP</span>
+		</a>
 		<a
 			href="https://github.com/Prathewsh/RadioHorizonWeb"
 			target="_blank"

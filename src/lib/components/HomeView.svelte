@@ -35,6 +35,18 @@
 			: []
 	);
 
+	function formatLocalTime(timezone: string): string {
+		try {
+			return new Intl.DateTimeFormat('en-US', {
+				timeZone: timezone,
+				hour: 'numeric',
+				minute: '2-digit'
+			}).format(new Date());
+		} catch {
+			return '';
+		}
+	}
+
 	let nearbyStations = $derived.by(() => {
 		const current = radioStore.currentStation;
 		if (hasPreferences) {
@@ -361,6 +373,11 @@
 				</div>
 
 				<div class="mt-3 space-y-0.5">
+					{#if radioStore.currentStation && radioStore.stationWeather}
+						<p class="text-[11px] font-semibold tracking-[0.1em] text-[#00FF7F] uppercase">
+							{formatLocalTime(radioStore.stationWeather.timezone)} · {radioStore.stationWeather.temp}°C {radioStore.stationWeather.label}
+						</p>
+					{/if}
 					<p class="text-[11px] font-medium tracking-[0.1em] text-[#888888] uppercase">
 						{radioStore.stations.length} SIGNALS MAPPED
 					</p>
