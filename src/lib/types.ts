@@ -23,6 +23,7 @@ export interface AppSettings {
 	globeMode: GlobeVisualMode;
 	preferredLanguages: string[];
 	preferredCountries: string[];
+	hopMode?: boolean;
 }
 
 export type ActiveTab = 'home' | 'signals' | 'library' | 'settings';

@@ -66,7 +66,8 @@ export function appendUniqueStations(
 const DEFAULT_SETTINGS: AppSettings = {
 	globeMode: 'high_fidelity',
 	preferredLanguages: [],
-	preferredCountries: []
+	preferredCountries: [],
+	hopMode: false
 };
 
 export const AVAILABLE_LANGUAGES = [
@@ -444,6 +445,11 @@ class RadioStore {
 		this.settings = { ...this.settings, globeMode: mode };
 		saveToStorage(SETTINGS_KEY, this.settings);
 		void this.fetchStations();
+	}
+
+	toggleHopMode(): void {
+		this.settings = { ...this.settings, hopMode: !this.settings.hopMode };
+		saveToStorage(SETTINGS_KEY, this.settings);
 	}
 
 	togglePreferredLanguage(lang: string): void {

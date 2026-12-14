@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Home, Radio, Heart, Globe, Settings, Star, Download } from 'lucide-svelte';
+	import { Home, Radio, Heart, Globe, Settings, Star, Download, Orbit } from 'lucide-svelte';
 	import { radioStore } from '#lib/radio.svelte';
 	import type { ActiveTab } from '#lib/types';
 
@@ -71,6 +71,19 @@
 				<span class="text-[9px] font-bold tracking-wider">{tab.label}</span>
 			</button>
 		{/each}
+		<button
+			type="button"
+			onclick={() => radioStore.toggleHopMode()}
+			class="flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl py-3 transition-colors {radioStore
+				.settings.hopMode
+				? 'bg-[#0a1c11] text-[#00FF7F]'
+				: 'text-[#888888] hover:bg-[#1E1E24] hover:text-white'}"
+			aria-label="Toggle Hop Mode"
+			title="Toggle Hop Mode (Constellation Arcs)"
+		>
+			<Orbit class="h-5 w-5" />
+			<span class="text-[9px] font-bold tracking-wider">HOP</span>
+		</button>
 	</nav>
 
 	<div class="mt-auto flex w-full flex-col gap-1 px-2.5">

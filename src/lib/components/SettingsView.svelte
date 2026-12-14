@@ -94,6 +94,35 @@
 		</div>
 	</section>
 
+	<!-- HOP MODE -->
+	<section class="mt-8">
+		<h2 class="text-[11px] font-bold tracking-[0.18em] text-[#00FF7F] uppercase">HOP MODE</h2>
+		<div class="mt-3 rounded-2xl bg-[#141419]">
+			<button
+				type="button"
+				onclick={() => radioStore.toggleHopMode()}
+				class="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.02]"
+			>
+				<div>
+					<p class="text-[15px] font-semibold text-white">Constellation Arcs</p>
+					<p class="mt-0.5 text-xs text-[#666666]">
+						Draw arcs on the globe to stations sharing genres or languages.
+					</p>
+				</div>
+				<span
+					class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full {radioStore.settings
+						.hopMode
+						? 'bg-[#00FF7F] text-[#0F0F13]'
+						: 'bg-[#2A2A32]'}"
+				>
+					{#if radioStore.settings.hopMode}
+						<Check class="h-3.5 w-3.5 stroke-[3]" />
+					{/if}
+				</span>
+			</button>
+		</div>
+	</section>
+
 	<!-- CONTENT FILTER -->
 	<section class="mt-8">
 		<h2 class="text-[11px] font-bold tracking-[0.18em] text-[#00FF7F] uppercase">CONTENT FILTER</h2>

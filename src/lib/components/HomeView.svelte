@@ -35,6 +35,55 @@
 			: []
 	);
 
+	interface ConstellationArc {
+		startLat: number;
+		startLng: number;
+		endLat: number;
+		endLng: number;
+		target: RadioStation;
+		reason: string;
+	}
+
+	let constellationArcs = $derived.by((): ConstellationArc[] => {
+		if (!radioStore.settings.hopMode) return [];
+		const current = radioStore.currentStation;
+		if (!current || current.geo_lat == null || current.geo_long == null) return [];
+
+		const currentTags = (current.tags || '')
+			.split(',')
+			.map((t) => t.trim().toLowerCase())
+			.filter((t) => t.length > 2);
+		const currentLang = (current.language || '').trim().toLowerCase();
+
+		const matches: { station: RadioStation; reason: string }[] = [];
+		for (const s of radioStore.stations) {
+			if (s.stationuuid === current.stationuuid) continue;
+			if (s.geo_lat == null || s.geo_long == null) continue;
+			if ((s.country || '').toLowerCase() === (current.country || '').toLowerCase()) continue;
+
+			const sTags = (s.tags || '')
+				.split(',')
+				.map((t) => t.trim().toLowerCase())
+				.filter(Boolean);
+			const sharedTag = currentTags.find((t) => sTags.includes(t));
+			if (sharedTag) {
+				matches.push({ station: s, reason: sharedTag });
+			} else if (currentLang && (s.language || '').toLowerCase().includes(currentLang)) {
+				matches.push({ station: s, reason: current.language || currentLang });
+			}
+			if (matches.length >= 6) break;
+		}
+
+		return matches.map(({ station, reason }) => ({
+			startLat: current.geo_lat!,
+			startLng: current.geo_long!,
+			endLat: station.geo_lat!,
+			endLng: station.geo_long!,
+			target: station,
+			reason
+		}));
+	});
+
 	function formatLocalTime(timezone: string): string {
 		try {
 			return new Intl.DateTimeFormat('en-US', {
@@ -213,6 +262,25 @@
 				)
 				.onPointClick((point: object) => {
 					radioStore.playStation(point as RadioStation);
+				})
+				.arcStartLat((d: object) => (d as ConstellationArc).startLat)
+				.arcStartLng((d: object) => (d as ConstellationArc).startLng)
+				.arcEndLat((d: object) => (d as ConstellationArc).endLat)
+				.arcEndLng((d: object) => (d as ConstellationArc).endLng)
+				.arcColor(() => ['rgba(0, 255, 127, 0.85)', 'rgba(51, 255, 165, 0.35)'])
+				.arcDashLength(0.45)
+				.arcDashGap(0.25)
+				.arcDashAnimateTime(1800)
+				.arcStroke(0.6)
+				.arcLabel((d: object) => {
+					const arc = d as ConstellationArc;
+					return `<div style="background:#141419;color:#fff;padding:6px 10px;border-radius:8px;border:1px solid rgba(0,255,127,0.4);font-family:Figtree,sans-serif;font-size:12px;">
+						<div style="font-weight:700;color:#00FF7F;">Hop to ${arc.target.name}</div>
+						<div style="color:#888;font-size:11px;">${arc.target.country || 'Global'} · ${arc.reason}</div>
+					</div>`;
+				})
+				.onArcClick((arc: object) => {
+					radioStore.playStation((arc as ConstellationArc).target);
 				});
 
 			const controls = globeInstance.controls();
@@ -262,10 +330,12 @@
 
 	$effect(() => {
 		const stations = radioStore.stations;
+		const arcs = constellationArcs;
 		const _currentId = radioStore.currentStation?.stationuuid;
 		void _currentId;
 		if (globeInstance) {
 			globeInstance.pointsData(stations);
+			globeInstance.arcsData(arcs);
 		}
 	});
 </script>

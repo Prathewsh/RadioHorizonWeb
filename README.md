@@ -6,7 +6,8 @@ Radio Horizon Web is an internet radio player with a full-screen 3D globe, a sea
 
 ## Features
 
-- **Home (Horizon Explorer).** Explore a slowly rotating 3D globe that fills the screen behind the controls. Drag to rotate, scroll or pinch to zoom, and select a station marker to tune in. Signal Analyzer shows the mapped station count and playback status.
+- **Home (Horizon Explorer).** Explore a slowly rotating 3D globe that fills the screen behind the controls. Drag to rotate, scroll or pinch to zoom, and select a station marker to tune in. Signal Analyzer shows the mapped station count, playback status, and the active station's local time and weather.
+- **Hop Mode (Constellation Arcs).** Toggle Hop Mode from the sidebar or Preferences to draw animated arcs on the globe connecting the active station to stations in other countries sharing a genre or language—click any arc to hop along the thread.
 - **Nearby Signals.** The globe starts over your first preferred country. Nearby Signals suggests up to two stations based on that country and your preferred languages. It searches the station directory when the mapped stations provide too few matches.
 - **Live Spectrum.** The desktop visualizer uses Web Audio to display frequency bars driven by the playing stream. The bars clear when playback pauses, buffers, or ends.
 - **Signals (Broadcasters).** Browse the worldwide Radio Browser directory, including stations without map coordinates. Search the full catalog by station name or tag, filter by country or saved preferences, and use **Load More Signals** to fetch additional results. India is always available as a country filter. Entries with blank names are hidden.
