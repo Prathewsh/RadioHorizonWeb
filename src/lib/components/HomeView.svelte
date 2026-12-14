@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { GlobeInstance } from 'globe.gl';
 	import type { PerspectiveCamera } from 'three';
-	import { Settings, Search, Radio } from 'lucide-svelte';
+	import { Settings, Search, Radio, Shuffle } from 'lucide-svelte';
 	import {
 		appendUniqueStations,
 		applyStationPreferences,
@@ -289,14 +289,25 @@
 			</div>
 		</div>
 
-		<button
-			type="button"
-			onclick={() => (radioStore.activeTab = 'settings')}
-			class="pointer-events-auto flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#1E1E24] text-[#888888] transition-colors hover:bg-[#2A2A32] hover:text-white lg:hidden"
-			aria-label="Preferences"
-		>
-			<Settings class="h-5 w-5" />
-		</button>
+		<div class="flex items-center gap-2 lg:hidden">
+			<button
+				type="button"
+				onclick={() => radioStore.playRandomStation()}
+				class="pointer-events-auto flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#1E1E24] text-[#00FF7F] transition-colors hover:bg-[#2A2A32]"
+				aria-label="Play random station"
+				title="Random Signal"
+			>
+				<Shuffle class="h-5 w-5" />
+			</button>
+			<button
+				type="button"
+				onclick={() => (radioStore.activeTab = 'settings')}
+				class="pointer-events-auto flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#1E1E24] text-[#888888] transition-colors hover:bg-[#2A2A32] hover:text-white"
+				aria-label="Preferences"
+			>
+				<Settings class="h-5 w-5" />
+			</button>
+		</div>
 	</header>
 
 	<!-- Mobile Hint Pill -->
@@ -423,13 +434,23 @@
 					</div>
 				</div>
 
-				<button
-					type="button"
-					onclick={() => (radioStore.activeTab = 'signals')}
-					class="mt-4 w-full cursor-pointer rounded-full border border-[#00FF7F]/40 py-2.5 text-[11px] font-bold tracking-wider text-[#00FF7F] uppercase transition-colors hover:bg-[#00FF7F] hover:text-[#0F0F13]"
-				>
-					OPEN STATION LIST
-				</button>
+				<div class="mt-4 flex flex-col gap-2">
+					<button
+						type="button"
+						onclick={() => radioStore.playRandomStation()}
+						class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#00FF7F] py-2.5 text-[11px] font-bold tracking-wider text-[#0F0F13] uppercase transition-colors hover:bg-[#33FFA5]"
+					>
+						<Shuffle class="h-3.5 w-3.5" />
+						RANDOM SIGNAL
+					</button>
+					<button
+						type="button"
+						onclick={() => (radioStore.activeTab = 'signals')}
+						class="w-full cursor-pointer rounded-full border border-[#00FF7F]/40 py-2.5 text-[11px] font-bold tracking-wider text-[#00FF7F] uppercase transition-colors hover:bg-[#00FF7F] hover:text-[#0F0F13]"
+					>
+						OPEN STATION LIST
+					</button>
+				</div>
 			</div>
 		</div>
 	</div>

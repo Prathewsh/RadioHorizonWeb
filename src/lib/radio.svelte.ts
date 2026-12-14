@@ -339,6 +339,20 @@ class RadioStore {
 		this.addToHistory(station);
 	}
 
+	playRandomStation(): void {
+		if (this.stations.length === 0) return;
+		const preferred = this.stations.filter((s) => this.matchesPreferences(s));
+		const candidates = preferred.length > 0 ? preferred : this.stations;
+		const pool =
+			candidates.length > 1 && this.currentStation
+				? candidates.filter((s) => s.stationuuid !== this.currentStation?.stationuuid)
+				: candidates;
+		const random = pool[Math.floor(Math.random() * pool.length)];
+		if (random) {
+			this.playStation(random);
+		}
+	}
+
 	togglePlay(): void {
 		const audio = this.ensureAudio();
 		if (!audio || !this.currentStation) return;
