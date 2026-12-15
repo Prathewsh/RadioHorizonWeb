@@ -19,7 +19,6 @@ Radio Horizon Web is an internet radio player with a full-screen 3D globe, a sea
 - **Signals (Broadcasters).** Browse the worldwide Radio Browser directory, including stations without map coordinates. Launch **Curated Moods / Vibes** (`Lo-Fi`, `Jazz`, `News` with a live pulsing indicator, `Classical`, `Ambient`, `Rock`, `Electronic`), search by station name or tag, filter by country dropdown or saved preferences, and use **Load More Signals** to fetch additional results.
 - **Library, Custom Stations & Listening Profile.** Save stations to your Wishlist, revisit recently played stations, add your own **Custom Stations** by stream URL, and view your local **Listening Profile** (total listening time, top countries, and top genres).
 - **Mini-Player & Audio Controls.** Pause, resume, stop, wishlist, or share the current station, with a smooth expandable **Volume & Equalizer** panel (`Flat`, `Bass Boost`, `Voice` via Web Audio) and a red pulsing indicator for live news stations.
-- **Keyboard Shortcuts.** Control playback and navigation anywhere (`Space` play/pause, `R` random station, `M` mute, `S` stop, `H` Hop Mode, `↑`/`↓` volume, `1`–`4` switch tabs).
 - **Settings and navigation.** Configure Globe Visuals, toggle Constellation Arcs and optional Atmosphere Glow with iOS-style switches, save preferred countries and languages, clear your Wishlist or listening history, or reset all local app data. The desktop sidebar includes a GitHub star link above Settings, and mobile navigation uses a floating bottom bar.
 
 ### Globe modes
