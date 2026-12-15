@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Home, Radio, Heart, Globe, Settings, Star, Download, Orbit } from 'lucide-svelte';
 	import { radioStore } from '#lib/radio.svelte';
+	import logo from '#lib/assets/logo.png';
 	import type { ActiveTab } from '#lib/types';
 
 	const tabs: { id: ActiveTab; label: string }[] = [
@@ -45,10 +46,8 @@
 	class="fixed top-0 left-0 z-40 hidden h-screen w-20 flex-col items-center border-r border-white/[0.06] bg-[#141419] py-6 lg:flex"
 	aria-label="Desktop Navigation"
 >
-	<div
-		class="flex h-11 w-11 items-center justify-center rounded-full border border-[#00FF7F]/40 bg-[#0a1c11] text-[#00FF7F]"
-	>
-		<Globe class="h-5 w-5" />
+	<div class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full">
+		<img src={logo} alt="Radio Horizon" class="h-full w-full object-cover" />
 	</div>
 
 	<nav class="mt-10 flex w-full flex-col items-center gap-3 px-2.5">
