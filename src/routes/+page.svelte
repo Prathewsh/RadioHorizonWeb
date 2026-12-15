@@ -14,6 +14,70 @@
 		if (sharedUuid) {
 			void radioStore.playStationByUuid(sharedUuid);
 		}
+
+		const onKeyDown = (e: KeyboardEvent) => {
+			const target = e.target as HTMLElement | null;
+			if (
+				target &&
+				(target.tagName === 'INPUT' ||
+					target.tagName === 'TEXTAREA' ||
+					target.tagName === 'SELECT' ||
+					target.isContentEditable)
+			) {
+				return;
+			}
+			if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+			switch (e.key) {
+				case ' ':
+					e.preventDefault();
+					if (radioStore.currentStation) radioStore.togglePlay();
+					break;
+				case 'r':
+				case 'R':
+					e.preventDefault();
+					radioStore.playRandomStation();
+					break;
+				case 'm':
+				case 'M':
+					e.preventDefault();
+					radioStore.toggleMute();
+					break;
+				case 's':
+				case 'S':
+					e.preventDefault();
+					radioStore.stopPlayback();
+					break;
+				case 'h':
+				case 'H':
+					e.preventDefault();
+					radioStore.toggleHopMode();
+					break;
+				case 'ArrowUp':
+					e.preventDefault();
+					radioStore.setVolume(radioStore.volume + 0.05);
+					break;
+				case 'ArrowDown':
+					e.preventDefault();
+					radioStore.setVolume(radioStore.volume - 0.05);
+					break;
+				case '1':
+					radioStore.activeTab = 'home';
+					break;
+				case '2':
+					radioStore.activeTab = 'signals';
+					break;
+				case '3':
+					radioStore.activeTab = 'library';
+					break;
+				case '4':
+					radioStore.activeTab = 'settings';
+					break;
+			}
+		};
+
+		window.addEventListener('keydown', onKeyDown);
+		return () => window.removeEventListener('keydown', onKeyDown);
 	});
 </script>
 

@@ -27,4 +27,12 @@ export interface AppSettings {
 	hopMode?: boolean;
 }
 
+export type EqPreset = 'flat' | 'bass_boost' | 'voice';
+
+export interface ListeningStats {
+	totalSeconds: number;
+	countrySeconds: Record<string, number>;
+	genreSeconds: Record<string, number>;
+}
+
 export type ActiveTab = 'home' | 'signals' | 'library' | 'settings';

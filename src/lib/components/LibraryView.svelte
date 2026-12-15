@@ -1,11 +1,51 @@
 <script lang="ts">
-	import { Heart, Radio } from 'lucide-svelte';
+	import { Heart, Radio, Plus, Trash2, BarChart3 } from 'lucide-svelte';
 	import { radioStore } from '#lib/radio.svelte';
 
-	let activeSubTab = $state<'wishlist' | 'recent'>('wishlist');
+	let activeSubTab = $state<'wishlist' | 'recent' | 'custom' | 'stats'>('wishlist');
+
+	let customName = $state('');
+	let customUrl = $state('');
+	let customCountry = $state('');
+	let customTags = $state('');
 
 	let displayedStations = $derived(
-		activeSubTab === 'wishlist' ? radioStore.wishlist : radioStore.history
+		activeSubTab === 'wishlist'
+			? radioStore.wishlist
+			: activeSubTab === 'recent'
+				? radioStore.history
+				: radioStore.customStations
+	);
+
+	function handleAddCustom(e: SubmitEvent) {
+		e.preventDefault();
+		if (!customName.trim() || !customUrl.trim()) return;
+		radioStore.addCustomStation(customName, customUrl, customCountry, customTags);
+		customName = '';
+		customUrl = '';
+		customCountry = '';
+		customTags = '';
+	}
+
+	function formatDuration(totalSeconds: number): string {
+		const hrs = Math.floor(totalSeconds / 3600);
+		const mins = Math.floor((totalSeconds % 3600) / 60);
+		const secs = totalSeconds % 60;
+		if (hrs > 0) return `${hrs}h ${mins}m`;
+		if (mins > 0) return `${mins}m ${secs}s`;
+		return `${secs}s`;
+	}
+
+	let topCountries = $derived(
+		Object.entries(radioStore.stats.countrySeconds)
+			.sort((a, b) => b[1] - a[1])
+			.slice(0, 5)
+	);
+
+	let topGenres = $derived(
+		Object.entries(radioStore.stats.genreSeconds)
+			.sort((a, b) => b[1] - a[1])
+			.slice(0, 5)
 	);
 </script>
 
@@ -16,12 +56,18 @@
 	<header>
 		<p class="text-[11px] font-bold tracking-[0.2em] text-[#00FF7F] uppercase">YOUR LIBRARY</p>
 		<h1 class="text-[28px] leading-tight font-bold tracking-tight text-white">
-			{activeSubTab === 'wishlist' ? 'Radio Wishlist' : 'Recent Signals'}
+			{activeSubTab === 'wishlist'
+				? 'Radio Wishlist'
+				: activeSubTab === 'recent'
+					? 'Recent Signals'
+					: activeSubTab === 'custom'
+						? 'Custom Stations'
+						: 'Listening Profile'}
 		</h1>
 	</header>
 
 	<!-- Segmented Pill Toggle -->
-	<div class="mt-6 flex rounded-full bg-[#141419] p-1 lg:max-w-md">
+	<div class="mt-6 flex rounded-full bg-[#141419] p-1 lg:max-w-xl">
 		<button
 			type="button"
 			onclick={() => (activeSubTab = 'wishlist')}
@@ -42,7 +88,129 @@
 		>
 			RECENT
 		</button>
+		<button
+			type="button"
+			onclick={() => (activeSubTab = 'custom')}
+			class="flex-1 cursor-pointer rounded-full py-2.5 text-xs font-bold tracking-wider uppercase transition-colors {activeSubTab ===
+			'custom'
+				? 'bg-[#00FF7F] text-[#0F0F13]'
+				: 'text-[#888888] hover:text-white'}"
+		>
+			CUSTOM
+		</button>
+		<button
+			type="button"
+			onclick={() => (activeSubTab = 'stats')}
+			class="flex-1 cursor-pointer rounded-full py-2.5 text-xs font-bold tracking-wider uppercase transition-colors {activeSubTab ===
+			'stats'
+				? 'bg-[#00FF7F] text-[#0F0F13]'
+				: 'text-[#888888] hover:text-white'}"
+		>
+			PROFILE
+		</button>
 	</div>
+
+	{#if activeSubTab === 'custom'}
+		<form
+			onsubmit={handleAddCustom}
+			class="mt-6 grid gap-3 rounded-2xl border border-white/[0.06] bg-[#141419] p-4 sm:grid-cols-2"
+		>
+			<input
+				type="text"
+				required
+				placeholder="Station Name *"
+				bind:value={customName}
+				class="rounded-xl border border-white/10 bg-[#1E1E24] px-3.5 py-2.5 text-sm text-white placeholder-[#666666] focus:border-[#00FF7F] focus:outline-none"
+			/>
+			<input
+				type="url"
+				required
+				placeholder="Stream URL (https://...) *"
+				bind:value={customUrl}
+				class="rounded-xl border border-white/10 bg-[#1E1E24] px-3.5 py-2.5 text-sm text-white placeholder-[#666666] focus:border-[#00FF7F] focus:outline-none"
+			/>
+			<input
+				type="text"
+				placeholder="Country (optional)"
+				bind:value={customCountry}
+				class="rounded-xl border border-white/10 bg-[#1E1E24] px-3.5 py-2.5 text-sm text-white placeholder-[#666666] focus:border-[#00FF7F] focus:outline-none"
+			/>
+			<div class="flex gap-2">
+				<input
+					type="text"
+					placeholder="Genre / Tags (optional)"
+					bind:value={customTags}
+					class="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#1E1E24] px-3.5 py-2.5 text-sm text-white placeholder-[#666666] focus:border-[#00FF7F] focus:outline-none"
+				/>
+				<button
+					type="submit"
+					class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#00FF7F] px-4 py-2.5 text-xs font-bold text-[#0F0F13] transition-opacity hover:opacity-90"
+				>
+					<Plus class="h-4 w-4" />
+					<span>Add</span>
+				</button>
+			</div>
+		</form>
+	{/if}
+
+	{#if activeSubTab === 'stats'}
+		<div class="mt-6 grid gap-4 sm:grid-cols-3">
+			<div class="rounded-2xl border border-white/[0.06] bg-[#141419] p-5">
+				<div class="flex items-center justify-between">
+					<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">
+						TOTAL LISTENING
+					</p>
+					<BarChart3 class="h-4 w-4 text-[#00FF7F]" />
+				</div>
+				<p class="mt-2 text-2xl font-bold text-white">
+					{formatDuration(radioStore.stats.totalSeconds)}
+				</p>
+				<button
+					type="button"
+					onclick={() => radioStore.resetStats()}
+					class="mt-3 cursor-pointer text-[11px] font-semibold text-[#888888] underline hover:text-white"
+				>
+					Reset Stats
+				</button>
+			</div>
+
+			<div class="rounded-2xl border border-white/[0.06] bg-[#141419] p-5">
+				<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">
+					TOP COUNTRIES
+				</p>
+				{#if topCountries.length === 0}
+					<p class="mt-2 text-xs text-[#666666]">Listen to stations to track countries.</p>
+				{:else}
+					<ul class="mt-2.5 space-y-1.5">
+						{#each topCountries as [country, secs] (country)}
+							<li class="flex items-center justify-between text-xs">
+								<span class="truncate text-white">{country}</span>
+								<span class="text-[#888888]">{formatDuration(secs)}</span>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
+
+			<div class="rounded-2xl border border-white/[0.06] bg-[#141419] p-5">
+				<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">
+					TOP GENRES
+				</p>
+				{#if topGenres.length === 0}
+					<p class="mt-2 text-xs text-[#666666]">Listen to stations to track genres.</p>
+				{:else}
+					<ul class="mt-2.5 space-y-1.5">
+						{#each topGenres as [genre, secs] (genre)}
+							<li class="flex items-center justify-between text-xs">
+								<span class="truncate text-white capitalize">{genre}</span>
+								<span class="text-[#888888]">{formatDuration(secs)}</span>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
+		</div>
+	{:else}
 
 	<!-- Content -->
 	{#if displayedStations.length === 0}
@@ -107,9 +275,20 @@
 						>
 							<Radio class="h-4 w-4" />
 						</button>
+						{#if activeSubTab === 'custom'}
+							<button
+								type="button"
+								onclick={() => radioStore.removeCustomStation(station.stationuuid)}
+								class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#444444] transition-colors hover:bg-[#1E1E24] hover:text-[#FF4B4B]"
+								aria-label="Delete custom station"
+							>
+								<Trash2 class="h-4 w-4" />
+							</button>
+						{/if}
 					</div>
 				</div>
 			{/each}
 		</div>
+	{/if}
 	{/if}
 </div>

@@ -14,6 +14,16 @@
 	let searchQuery = $state('');
 	let selectedCountry = $state('ALL');
 
+	const MOOD_PRESETS: { label: string; gradient: string }[] = [
+		{ label: 'Lo-Fi', gradient: 'from-indigo-600 to-purple-700' },
+		{ label: 'Jazz', gradient: 'from-amber-600 to-orange-700' },
+		{ label: 'News', gradient: 'from-rose-600 to-red-700' },
+		{ label: 'Classical', gradient: 'from-emerald-600 to-teal-700' },
+		{ label: 'Ambient', gradient: 'from-cyan-600 to-blue-700' },
+		{ label: 'Rock', gradient: 'from-pink-600 to-rose-700' },
+		{ label: 'Electronic', gradient: 'from-violet-600 to-fuchsia-700' }
+	];
+
 	let query = $derived(searchQuery.trim());
 	let usesFilteredDirectory = $derived(
 		Boolean(
@@ -159,6 +169,35 @@
 		<p class="text-[11px] font-bold tracking-[0.2em] text-[#00FF7F] uppercase">GLOBAL</p>
 		<h1 class="text-[28px] leading-tight font-bold tracking-tight text-white">Broadcasters</h1>
 	</header>
+
+	<!-- Curated Moods / Vibes (Spotify-style Cards) -->
+	<div class="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+		{#each MOOD_PRESETS as mood (mood.label)}
+			{@const active = searchQuery.trim().toLowerCase() === mood.label.toLowerCase()}
+			<button
+				type="button"
+				onclick={() => (searchQuery = active ? '' : mood.label)}
+				class="relative flex h-16 cursor-pointer items-end overflow-hidden rounded-xl bg-gradient-to-br {mood.gradient} p-3 text-left transition-transform active:scale-[0.98] {active
+					? 'ring-2 ring-[#00FF7F] ring-offset-2 ring-offset-[#03050a]'
+					: 'opacity-90 hover:opacity-100'}"
+			>
+				{#if mood.label === 'News'}
+					<span
+						class="absolute top-2.5 right-2.5 flex items-center gap-1 rounded-full bg-black/35 px-2 py-0.5 text-[9px] font-bold tracking-wider text-white uppercase backdrop-blur-sm"
+					>
+						<span class="relative flex h-1.5 w-1.5">
+							<span
+								class="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75"
+							></span>
+							<span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500"></span>
+						</span>
+						LIVE
+					</span>
+				{/if}
+				<span class="text-sm font-bold tracking-tight text-white drop-shadow">{mood.label}</span>
+			</button>
+		{/each}
+	</div>
 
 	<!-- Search Bar -->
 	<div class="relative mt-5">

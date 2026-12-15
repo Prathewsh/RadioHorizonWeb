@@ -1,9 +1,20 @@
 /* eslint-disable svelte/prefer-svelte-reactivity -- Query parameters and maps here are temporary request data. */
-import type { ActiveTab, AppSettings, GlobeVisualMode, RadioStation } from './types';
+import type {
+	ActiveTab,
+	AppSettings,
+	EqPreset,
+	GlobeVisualMode,
+	ListeningStats,
+	RadioStation
+} from './types';
 
 const SETTINGS_KEY = 'radio_horizon_settings';
 const WISHLIST_KEY = 'radio_horizon_wishlist';
 const HISTORY_KEY = 'radio_horizon_history';
+const CUSTOM_STATIONS_KEY = 'radio_horizon_custom_stations';
+const STATS_KEY = 'radio_horizon_stats';
+const VOLUME_KEY = 'radio_horizon_volume';
+const EQ_KEY = 'radio_horizon_eq';
 const SIGNALS_PAGE_SIZE = 100;
 const GLOBE_PAGE_SIZE = 1200;
 const RADIO_BROWSER_MIRRORS = [
@@ -179,10 +190,21 @@ class RadioStore {
 	settings = $state<AppSettings>(loadFromStorage(SETTINGS_KEY, DEFAULT_SETTINGS));
 	wishlist = $state<RadioStation[]>(loadFromStorage(WISHLIST_KEY, []));
 	history = $state<RadioStation[]>(loadFromStorage(HISTORY_KEY, []));
+	customStations = $state<RadioStation[]>(loadFromStorage(CUSTOM_STATIONS_KEY, []));
+	stats = $state<ListeningStats>(
+		loadFromStorage(STATS_KEY, { totalSeconds: 0, countrySeconds: {}, genreSeconds: {} })
+	);
+	volume = $state<number>(loadFromStorage(VOLUME_KEY, 0.85));
+	muted = $state<boolean>(false);
+	eqPreset = $state<EqPreset>(loadFromStorage(EQ_KEY, 'flat'));
 
 	private audio: HTMLAudioElement | null = null;
 	private audioContext: AudioContext | null = null;
 	private analyser: AnalyserNode | null = null;
+	private lowFilter: BiquadFilterNode | null = null;
+	private midFilter: BiquadFilterNode | null = null;
+	private statsTimer: ReturnType<typeof setInterval> | null = null;
+	private statsTickCount = 0;
 
 	getAudioAnalyser(): AnalyserNode | null {
 		return this.analyser;
@@ -197,10 +219,25 @@ class RadioStore {
 				analyser.fftSize = 2048;
 				analyser.smoothingTimeConstant = 0.75;
 				const source = context.createMediaElementSource(audio);
-				source.connect(context.destination);
-				source.connect(analyser);
+				const lowFilter = context.createBiquadFilter();
+				lowFilter.type = 'lowshelf';
+				lowFilter.frequency.value = 140;
+
+				const midFilter = context.createBiquadFilter();
+				midFilter.type = 'peaking';
+				midFilter.frequency.value = 1800;
+				midFilter.Q.value = 1.0;
+
+				source.connect(lowFilter);
+				lowFilter.connect(midFilter);
+				midFilter.connect(context.destination);
+				midFilter.connect(analyser);
+
 				this.audioContext = context;
 				this.analyser = analyser;
+				this.lowFilter = lowFilter;
+				this.midFilter = midFilter;
+				this.applyEqToFilters(this.eqPreset);
 			} catch {
 				return;
 			}
@@ -215,6 +252,8 @@ class RadioStore {
 		if (!this.audio) {
 			this.audio = new Audio();
 			this.audio.crossOrigin = 'anonymous';
+			this.audio.volume = this.muted ? 0 : this.volume;
+			this.startStatsTracker();
 			this.audio.addEventListener('playing', () => {
 				this.isPlaying = true;
 				this.isBuffering = false;
@@ -460,6 +499,91 @@ class RadioStore {
 		} catch {
 			// Ignore network errors for shared station lookup
 		}
+	}
+
+	private applyEqToFilters(preset: EqPreset): void {
+		if (!this.lowFilter || !this.midFilter) return;
+		if (preset === 'bass_boost') {
+			this.lowFilter.gain.value = 7;
+			this.midFilter.gain.value = -1;
+		} else if (preset === 'voice') {
+			this.lowFilter.gain.value = -4;
+			this.midFilter.gain.value = 5;
+		} else {
+			this.lowFilter.gain.value = 0;
+			this.midFilter.gain.value = 0;
+		}
+	}
+
+	setEqPreset(preset: EqPreset): void {
+		this.eqPreset = preset;
+		saveToStorage(EQ_KEY, preset);
+		this.applyEqToFilters(preset);
+	}
+
+	setVolume(value: number): void {
+		const clamped = Math.max(0, Math.min(1, value));
+		this.volume = clamped;
+		if (clamped > 0 && this.muted) this.muted = false;
+		if (this.audio) this.audio.volume = this.muted ? 0 : clamped;
+		saveToStorage(VOLUME_KEY, clamped);
+	}
+
+	toggleMute(): void {
+		this.muted = !this.muted;
+		if (this.audio) this.audio.volume = this.muted ? 0 : this.volume;
+	}
+
+	addCustomStation(name: string, url: string, country = 'Custom', tags = ''): void {
+		const station: RadioStation = {
+			stationuuid: `custom-${crypto.randomUUID()}`,
+			name: name.trim(),
+			url: url.trim(),
+			url_resolved: url.trim(),
+			country: country.trim() || 'Custom',
+			countrycode: '',
+			tags: tags.trim(),
+			language: '',
+			geo_lat: null,
+			geo_long: null,
+			codec: 'STREAM',
+			bitrate: 0
+		};
+		this.customStations = [station, ...this.customStations];
+		saveToStorage(CUSTOM_STATIONS_KEY, this.customStations);
+	}
+
+	removeCustomStation(uuid: string): void {
+		this.customStations = this.customStations.filter((s) => s.stationuuid !== uuid);
+		saveToStorage(CUSTOM_STATIONS_KEY, this.customStations);
+	}
+
+	private startStatsTracker(): void {
+		if (this.statsTimer) return;
+		this.statsTimer = setInterval(() => {
+			if (!this.isPlaying || !this.currentStation) return;
+			const st = this.currentStation;
+			this.stats.totalSeconds += 1;
+			if (st.country) {
+				this.stats.countrySeconds[st.country] = (this.stats.countrySeconds[st.country] ?? 0) + 1;
+			}
+			const firstTag = st.tags
+				?.split(',')
+				.map((t) => t.trim())
+				.find(Boolean);
+			if (firstTag) {
+				this.stats.genreSeconds[firstTag] = (this.stats.genreSeconds[firstTag] ?? 0) + 1;
+			}
+			this.statsTickCount += 1;
+			if (this.statsTickCount % 10 === 0) {
+				saveToStorage(STATS_KEY, this.stats);
+			}
+		}, 1000);
+	}
+
+	resetStats(): void {
+		this.stats = { totalSeconds: 0, countrySeconds: {}, genreSeconds: {} };
+		saveToStorage(STATS_KEY, this.stats);
 	}
 
 	setGlobeMode(mode: GlobeVisualMode): void {

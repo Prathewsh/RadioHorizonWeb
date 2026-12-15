@@ -1,12 +1,33 @@
 <script lang="ts">
-	import { Play, Pause, X, Heart, Loader2, Share2, Check, Copy, Download } from 'lucide-svelte';
+	import {
+		Play,
+		Pause,
+		X,
+		Heart,
+		Loader2,
+		Share2,
+		Check,
+		Copy,
+		Download,
+		Volume2,
+		VolumeX,
+		SlidersHorizontal
+	} from 'lucide-svelte';
 	import QRCode from 'qrcode';
 	import { radioStore } from '#lib/radio.svelte';
+	import type { EqPreset } from '#lib/types';
 
 	let showShareModal = $state(false);
+	let showAudioControls = $state(false);
 	let copied = $state(false);
 	let copyTimeout: ReturnType<typeof setTimeout> | null = null;
 	let qrCanvas: HTMLCanvasElement | undefined = $state();
+
+	const eqOptions: { id: EqPreset; label: string }[] = [
+		{ id: 'flat', label: 'Flat' },
+		{ id: 'bass_boost', label: 'Bass Boost' },
+		{ id: 'voice', label: 'Voice' }
+	];
 
 	function getShareUrl(stationuuid: string): string {
 		return `${window.location.origin}${window.location.pathname}?station=${encodeURIComponent(stationuuid)}`;
@@ -131,21 +152,27 @@
 {#if radioStore.currentStation}
 	{@const station = radioStore.currentStation}
 	{@const wishlisted = radioStore.isWishlisted(station.stationuuid)}
+	{@const isNews = /\bnews\b/i.test(`${station.name} ${station.tags}`)}
 	<div
-		class="fixed bottom-24 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#141419]/95 px-4 py-3 shadow-2xl backdrop-blur-md"
+		class="fixed bottom-24 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 flex-col rounded-2xl border border-white/10 bg-[#141419]/95 px-4 py-3 shadow-2xl backdrop-blur-md"
 	>
+		<div class="flex items-center justify-between gap-3">
 		<div class="flex min-w-0 flex-1 items-center gap-3">
 			<div class="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
 				{#if radioStore.isPlaying}
 					<span
-						class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#00FF7F] opacity-75"
+						class="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 {isNews
+							? 'bg-red-400'
+							: 'bg-[#00FF7F]'}"
 					></span>
 				{/if}
 				<span
 					class="relative inline-flex h-2.5 w-2.5 rounded-full {radioStore.playbackError
 						? 'bg-[#FF4B4B]'
 						: radioStore.isPlaying
-							? 'bg-[#00FF7F]'
+							? isNews
+								? 'bg-red-500'
+								: 'bg-[#00FF7F]'
 							: 'bg-[#888888]'}"
 				></span>
 			</div>
@@ -172,6 +199,18 @@
 		</div>
 
 		<div class="flex items-center gap-1.5">
+			<button
+				type="button"
+				onclick={() => (showAudioControls = !showAudioControls)}
+				class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[#1E1E24] {showAudioControls
+					? 'text-[#00FF7F]'
+					: 'text-[#888888] hover:text-white'}"
+				aria-label="Volume and Equalizer"
+				title="Volume & Equalizer"
+			>
+				<SlidersHorizontal class="h-4 w-4" />
+			</button>
+
 			<button
 				type="button"
 				onclick={() => (showShareModal = true)}
@@ -214,6 +253,62 @@
 			>
 				<X class="h-4 w-4" />
 			</button>
+		</div>
+		</div>
+
+		<div
+			class="grid transition-[grid-template-rows,opacity] duration-300 ease-out {showAudioControls
+				? 'grid-rows-[1fr] opacity-100'
+				: 'grid-rows-[0fr] opacity-0'}"
+		>
+			<div class="overflow-hidden">
+				<div class="mt-2.5 flex flex-col gap-2.5 border-t border-white/[0.06] pt-2.5">
+					<div class="flex items-center gap-2.5">
+						<button
+							type="button"
+							onclick={() => radioStore.toggleMute()}
+							class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#888888] hover:text-white"
+							aria-label={radioStore.muted ? 'Unmute' : 'Mute'}
+						>
+							{#if radioStore.muted || radioStore.volume === 0}
+								<VolumeX class="h-4 w-4 text-[#FF4B4B]" />
+							{:else}
+								<Volume2 class="h-4 w-4 text-[#00FF7F]" />
+							{/if}
+						</button>
+						<input
+							type="range"
+							min="0"
+							max="1"
+							step="0.01"
+							value={radioStore.muted ? 0 : radioStore.volume}
+							oninput={(e) => radioStore.setVolume(Number((e.target as HTMLInputElement).value))}
+							class="h-1.5 flex-1 cursor-pointer accent-[#00FF7F]"
+							aria-label="Volume"
+						/>
+						<span class="w-9 text-right text-[11px] font-semibold text-[#888888]">
+							{Math.round((radioStore.muted ? 0 : radioStore.volume) * 100)}%
+						</span>
+					</div>
+					<div class="flex items-center justify-between gap-2">
+						<span class="text-[10px] font-bold tracking-[0.14em] text-[#888888] uppercase">EQ</span>
+						<div class="flex gap-1.5">
+							{#each eqOptions as opt (opt.id)}
+								<button
+									type="button"
+									onclick={() => radioStore.setEqPreset(opt.id)}
+									class="cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors {radioStore.eqPreset ===
+									opt.id
+										? 'bg-[#00FF7F] text-[#0F0F13]'
+										: 'bg-[#1E1E24] text-[#888888] hover:text-white'}"
+								>
+									{opt.label}
+								</button>
+							{/each}
+						</div>
+					</div>
+				</div>
+			</div>
 		</div>
 	</div>
 
