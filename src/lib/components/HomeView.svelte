@@ -456,7 +456,11 @@
 	});
 </script>
 
-<div class="relative isolate flex min-h-screen flex-col items-center {radioStore.currentStation ? 'pb-44' : 'pb-32'} lg:pb-10">
+<div
+	class="relative isolate flex min-h-screen flex-col items-center {radioStore.currentStation
+		? 'pb-44'
+		: 'pb-32'} lg:pb-10"
+>
 	<canvas bind:this={starsCanvas} class="pointer-events-none fixed inset-0 z-0"></canvas>
 	<div
 		bind:this={globeContainer}
@@ -534,14 +538,18 @@
 				class="w-full max-w-sm rounded-2xl border border-white/10 bg-[#141419]/75 px-4 py-3 shadow-2xl backdrop-blur-md lg:pointer-events-auto lg:max-w-none lg:bg-[#141419] lg:p-5"
 			>
 				<div class="flex items-center justify-between gap-2">
-					<p class="text-[10px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase lg:text-[11px]">
+					<p
+						class="text-[10px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase lg:text-[11px]"
+					>
 						SIGNAL ANALYZER
 					</p>
 					<p class="text-[10px] font-medium tracking-[0.1em] text-[#888888] uppercase lg:hidden">
 						{radioStore.stations.length} SIGNALS
 					</p>
 				</div>
-				<p class="mt-0.5 truncate text-sm font-bold tracking-wide text-white uppercase lg:mt-1 lg:text-base">
+				<p
+					class="mt-0.5 truncate text-sm font-bold tracking-wide text-white uppercase lg:mt-1 lg:text-base"
+				>
 					{#if radioStore.isBuffering && radioStore.currentStation}
 						TUNING - {radioStore.currentStation.name}
 					{:else if radioStore.isPlaying && radioStore.currentStation}
@@ -555,7 +563,9 @@
 					{/if}
 				</p>
 
-				<div class="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-[#1E1E24] lg:mt-3 lg:h-[3px]">
+				<div
+					class="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-[#1E1E24] lg:mt-3 lg:h-[3px]"
+				>
 					<div
 						class="h-full rounded-full bg-[#00FF7F] transition-all duration-500 {radioStore.isLoadingStations ||
 						radioStore.isBuffering
@@ -566,15 +576,21 @@
 
 				<div class="mt-2 space-y-0.5 lg:mt-3">
 					{#if radioStore.currentStation && radioStore.stationWeather}
-						<p class="text-[10px] font-semibold tracking-[0.1em] text-[#00FF7F] uppercase lg:text-[11px]">
+						<p
+							class="text-[10px] font-semibold tracking-[0.1em] text-[#00FF7F] uppercase lg:text-[11px]"
+						>
 							{formatLocalTime(radioStore.stationWeather.timezone)} · {radioStore.stationWeather
 								.temp}°C {radioStore.stationWeather.label}
 						</p>
 					{/if}
-					<p class="hidden text-[11px] font-medium tracking-[0.1em] text-[#888888] uppercase lg:block">
+					<p
+						class="hidden text-[11px] font-medium tracking-[0.1em] text-[#888888] uppercase lg:block"
+					>
 						{radioStore.stations.length} SIGNALS MAPPED
 					</p>
-					<p class="hidden text-[10px] font-semibold tracking-[0.12em] text-[#1E5D3B] uppercase lg:block">
+					<p
+						class="hidden text-[10px] font-semibold tracking-[0.12em] text-[#1E5D3B] uppercase lg:block"
+					>
 						FOR FULL LIST VISIT STATION SECTIONS
 					</p>
 				</div>
