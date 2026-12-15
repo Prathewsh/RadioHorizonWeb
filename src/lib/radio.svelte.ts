@@ -442,6 +442,26 @@ class RadioStore {
 		saveToStorage(HISTORY_KEY, this.history);
 	}
 
+	async playStationByUuid(uuid: string): Promise<void> {
+		const existing = this.stations.find((s) => s.stationuuid === uuid);
+		if (existing) {
+			this.playStation(existing);
+			return;
+		}
+		try {
+			const res = await fetch(
+				`https://de1.api.radio-browser.info/json/stations/byuuid/${encodeURIComponent(uuid)}`
+			);
+			if (!res.ok) return;
+			const data = (await res.json()) as RadioStation[];
+			if (Array.isArray(data) && data[0]) {
+				this.playStation(data[0]);
+			}
+		} catch {
+			// Ignore network errors for shared station lookup
+		}
+	}
+
 	setGlobeMode(mode: GlobeVisualMode): void {
 		this.settings = { ...this.settings, globeMode: mode };
 		saveToStorage(SETTINGS_KEY, this.settings);
