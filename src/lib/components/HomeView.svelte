@@ -14,6 +14,7 @@
 	import type { RadioStation } from '#lib/types';
 
 	let globeContainer: HTMLDivElement | undefined = $state();
+	let starsCanvas: HTMLCanvasElement | undefined = $state();
 	let spectrumCanvas: HTMLCanvasElement | undefined = $state();
 	const atmosphereAltitude = 0.18;
 	let globeInstance: (GlobeInstance & { _destructor?: () => void }) | null = null;
@@ -218,6 +219,99 @@
 	});
 
 	onMount(() => {
+		const canvas = starsCanvas;
+		if (!canvas) return;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return;
+
+		interface ShootingStar {
+			x: number;
+			y: number;
+			vx: number;
+			vy: number;
+			length: number;
+			alpha: number;
+			decay: number;
+		}
+
+		const stars: ShootingStar[] = [];
+		let rafId = 0;
+		let nextSpawn = performance.now() + 800 + Math.random() * 2000;
+
+		const resize = () => {
+			const dpr = window.devicePixelRatio || 1;
+			canvas.width = window.innerWidth * dpr;
+			canvas.height = window.innerHeight * dpr;
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		};
+		resize();
+		window.addEventListener('resize', resize);
+
+		const spawnStar = () => {
+			const fromTop = Math.random() < 0.7;
+			const x = fromTop ? Math.random() * window.innerWidth : -20;
+			const y = fromTop ? -20 : Math.random() * window.innerHeight * 0.6;
+			const angle = Math.PI / 6 + Math.random() * (Math.PI / 5);
+			const speed = 7 + Math.random() * 6;
+			stars.push({
+				x,
+				y,
+				vx: Math.cos(angle) * speed,
+				vy: Math.sin(angle) * speed,
+				length: 60 + Math.random() * 70,
+				alpha: 0.9,
+				decay: 0.015 + Math.random() * 0.015
+			});
+		};
+
+		const tick = (now: number) => {
+			ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+			if (now >= nextSpawn) {
+				spawnStar();
+				nextSpawn = now + 1500 + Math.random() * 3000;
+			}
+
+			for (let i = stars.length - 1; i >= 0; i--) {
+				const s = stars[i];
+				s.x += s.vx;
+				s.y += s.vy;
+				s.alpha -= s.decay;
+
+				if (s.alpha <= 0) {
+					stars.splice(i, 1);
+					continue;
+				}
+
+				const mag = Math.hypot(s.vx, s.vy);
+				const tx = s.x - (s.vx / mag) * s.length;
+				const ty = s.y - (s.vy / mag) * s.length;
+
+				const grad = ctx.createLinearGradient(s.x, s.y, tx, ty);
+				grad.addColorStop(0, `rgba(255, 255, 255, ${s.alpha})`);
+				grad.addColorStop(0.3, `rgba(180, 230, 255, ${s.alpha * 0.5})`);
+				grad.addColorStop(1, 'rgba(180, 230, 255, 0)');
+
+				ctx.strokeStyle = grad;
+				ctx.lineWidth = 1.5;
+				ctx.beginPath();
+				ctx.moveTo(s.x, s.y);
+				ctx.lineTo(tx, ty);
+				ctx.stroke();
+			}
+
+			rafId = requestAnimationFrame(tick);
+		};
+
+		rafId = requestAnimationFrame(tick);
+
+		return () => {
+			cancelAnimationFrame(rafId);
+			window.removeEventListener('resize', resize);
+		};
+	});
+
+	onMount(() => {
 		let resizeObserver: ResizeObserver | null = null;
 		let destroyed = false;
 		let onMouseEnter: (() => void) | null = null;
@@ -238,7 +332,7 @@
 				.backgroundColor('rgba(0,0,0,0)')
 				.globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
 				.bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
-				.showAtmosphere(true)
+				.showAtmosphere(Boolean(radioStore.settings.globeGlow))
 				.atmosphereColor('#00FF7F')
 				.atmosphereAltitude(atmosphereAltitude)
 				.pointLat((d: object) => (d as RadioStation).geo_lat ?? 0)
@@ -342,6 +436,13 @@
 	});
 
 	$effect(() => {
+		const glow = Boolean(radioStore.settings.globeGlow);
+		if (globeInstance) {
+			globeInstance.showAtmosphere(glow);
+		}
+	});
+
+	$effect(() => {
 		const stations = radioStore.stations;
 		const arcs = constellationArcs;
 		const current = radioStore.currentStation;
@@ -355,7 +456,8 @@
 	});
 </script>
 
-<div class="relative isolate flex min-h-screen flex-col items-center pb-32 lg:pb-10">
+<div class="relative isolate flex min-h-screen flex-col items-center {radioStore.currentStation ? 'pb-44' : 'pb-32'} lg:pb-10">
+	<canvas bind:this={starsCanvas} class="pointer-events-none fixed inset-0 z-0"></canvas>
 	<div
 		bind:this={globeContainer}
 		class="fixed inset-0 z-0 cursor-grab active:cursor-grabbing [&>div]:absolute [&>div]:inset-0"
@@ -429,12 +531,17 @@
 		>
 			<!-- Signal Analyzer Card -->
 			<div
-				class="w-full max-w-sm rounded-2xl border border-white/10 bg-[#141419]/80 p-5 shadow-2xl backdrop-blur-md lg:pointer-events-auto lg:max-w-none lg:bg-[#141419]"
+				class="w-full max-w-sm rounded-2xl border border-white/10 bg-[#141419]/75 px-4 py-3 shadow-2xl backdrop-blur-md lg:pointer-events-auto lg:max-w-none lg:bg-[#141419] lg:p-5"
 			>
-				<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">
-					SIGNAL ANALYZER
-				</p>
-				<p class="mt-1 truncate text-base font-bold tracking-wide text-white uppercase">
+				<div class="flex items-center justify-between gap-2">
+					<p class="text-[10px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase lg:text-[11px]">
+						SIGNAL ANALYZER
+					</p>
+					<p class="text-[10px] font-medium tracking-[0.1em] text-[#888888] uppercase lg:hidden">
+						{radioStore.stations.length} SIGNALS
+					</p>
+				</div>
+				<p class="mt-0.5 truncate text-sm font-bold tracking-wide text-white uppercase lg:mt-1 lg:text-base">
 					{#if radioStore.isBuffering && radioStore.currentStation}
 						TUNING - {radioStore.currentStation.name}
 					{:else if radioStore.isPlaying && radioStore.currentStation}
@@ -448,7 +555,7 @@
 					{/if}
 				</p>
 
-				<div class="mt-3 h-[3px] w-full overflow-hidden rounded-full bg-[#1E1E24]">
+				<div class="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-[#1E1E24] lg:mt-3 lg:h-[3px]">
 					<div
 						class="h-full rounded-full bg-[#00FF7F] transition-all duration-500 {radioStore.isLoadingStations ||
 						radioStore.isBuffering
@@ -457,17 +564,17 @@
 					></div>
 				</div>
 
-				<div class="mt-3 space-y-0.5">
+				<div class="mt-2 space-y-0.5 lg:mt-3">
 					{#if radioStore.currentStation && radioStore.stationWeather}
-						<p class="text-[11px] font-semibold tracking-[0.1em] text-[#00FF7F] uppercase">
+						<p class="text-[10px] font-semibold tracking-[0.1em] text-[#00FF7F] uppercase lg:text-[11px]">
 							{formatLocalTime(radioStore.stationWeather.timezone)} · {radioStore.stationWeather
 								.temp}°C {radioStore.stationWeather.label}
 						</p>
 					{/if}
-					<p class="text-[11px] font-medium tracking-[0.1em] text-[#888888] uppercase">
+					<p class="hidden text-[11px] font-medium tracking-[0.1em] text-[#888888] uppercase lg:block">
 						{radioStore.stations.length} SIGNALS MAPPED
 					</p>
-					<p class="text-[10px] font-semibold tracking-[0.12em] text-[#1E5D3B] uppercase">
+					<p class="hidden text-[10px] font-semibold tracking-[0.12em] text-[#1E5D3B] uppercase lg:block">
 						FOR FULL LIST VISIT STATION SECTIONS
 					</p>
 				</div>
@@ -478,7 +585,7 @@
 				class="pointer-events-auto hidden rounded-2xl border border-white/[0.06] bg-[#141419] p-5 lg:block"
 			>
 				<div class="flex items-center justify-between">
-					<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">SPECTRUM</p>
+					<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">VISUALIZER</p>
 					<span class="text-[10px] font-semibold tracking-wider text-[#666666] uppercase">
 						{radioStore.isBuffering ? 'BUFFERING' : radioStore.isPlaying ? 'LIVE' : 'IDLE'}
 					</span>
@@ -492,11 +599,9 @@
 				></canvas>
 			</div>
 
-			<!-- Nearby Signals Card -->
+			<!-- Nearby Signals Card (Desktop Only) -->
 			<div
-				class="pointer-events-auto flex-1 flex-col justify-between rounded-2xl border border-white/[0.06] bg-[#141419] p-5 lg:flex {hasPreferences
-					? 'mt-3 flex w-full max-w-sm lg:mt-0 lg:max-w-none'
-					: 'hidden'}"
+				class="pointer-events-auto hidden flex-1 flex-col justify-between rounded-2xl border border-white/[0.06] bg-[#141419] p-5 lg:flex"
 			>
 				<div>
 					<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">

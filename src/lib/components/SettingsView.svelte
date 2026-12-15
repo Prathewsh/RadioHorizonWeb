@@ -110,14 +110,44 @@
 					</p>
 				</div>
 				<span
-					class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full {radioStore.settings
-						.hopMode
-						? 'bg-[#00FF7F] text-[#0F0F13]'
+					role="switch"
+					aria-checked={Boolean(radioStore.settings.hopMode)}
+					class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors {radioStore
+						.settings.hopMode
+						? 'bg-[#00FF7F]'
 						: 'bg-[#2A2A32]'}"
 				>
-					{#if radioStore.settings.hopMode}
-						<Check class="h-3.5 w-3.5 stroke-[3]" />
-					{/if}
+					<span
+						class="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform {radioStore
+							.settings.hopMode
+							? 'translate-x-5.5'
+							: 'translate-x-0.5'}"
+					></span>
+				</span>
+			</button>
+			<button
+				type="button"
+				onclick={() => radioStore.toggleGlobeGlow()}
+				class="flex w-full cursor-pointer items-center justify-between gap-4 border-t border-[#1E1E24] px-5 py-4 text-left transition-colors hover:bg-white/[0.02]"
+			>
+				<div>
+					<p class="text-[15px] font-semibold text-white">Atmosphere Glow</p>
+					<p class="mt-0.5 text-xs text-[#666666]">Show radial emerald glow around the globe.</p>
+				</div>
+				<span
+					role="switch"
+					aria-checked={Boolean(radioStore.settings.globeGlow)}
+					class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors {radioStore
+						.settings.globeGlow
+						? 'bg-[#00FF7F]'
+						: 'bg-[#2A2A32]'}"
+				>
+					<span
+						class="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform {radioStore
+							.settings.globeGlow
+							? 'translate-x-5.5'
+							: 'translate-x-0.5'}"
+					></span>
 				</span>
 			</button>
 		</div>

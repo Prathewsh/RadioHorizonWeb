@@ -14,7 +14,7 @@
 </script>
 
 <main
-	class="min-h-screen bg-[#0F0F13] text-white {radioStore.activeTab !== 'settings'
+	class="min-h-screen bg-transparent text-white {radioStore.activeTab !== 'settings'
 		? 'lg:pl-20'
 		: ''}"
 >

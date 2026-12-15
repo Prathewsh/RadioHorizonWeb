@@ -65,6 +65,7 @@ export function appendUniqueStations(
 
 const DEFAULT_SETTINGS: AppSettings = {
 	globeMode: 'high_fidelity',
+	globeGlow: false,
 	preferredLanguages: [],
 	preferredCountries: [],
 	hopMode: false
@@ -445,6 +446,11 @@ class RadioStore {
 		this.settings = { ...this.settings, globeMode: mode };
 		saveToStorage(SETTINGS_KEY, this.settings);
 		void this.fetchStations();
+	}
+
+	toggleGlobeGlow(): void {
+		this.settings = { ...this.settings, globeGlow: !this.settings.globeGlow };
+		saveToStorage(SETTINGS_KEY, this.settings);
 	}
 
 	toggleHopMode(): void {

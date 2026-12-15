@@ -21,6 +21,7 @@ export type GlobeVisualMode = 'performance' | 'balanced' | 'high_fidelity';
 
 export interface AppSettings {
 	globeMode: GlobeVisualMode;
+	globeGlow?: boolean;
 	preferredLanguages: string[];
 	preferredCountries: string[];
 	hopMode?: boolean;
