@@ -11,7 +11,9 @@
 		Download,
 		Volume2,
 		VolumeX,
-		SlidersHorizontal
+		SlidersHorizontal,
+		Circle,
+		Square
 	} from 'lucide-svelte';
 	import QRCode from 'qrcode';
 	import { radioStore } from '#lib/radio.svelte';
@@ -199,6 +201,24 @@
 		</div>
 
 		<div class="flex items-center gap-1.5">
+			<button
+				type="button"
+				onclick={() =>
+					radioStore.isRecording ? radioStore.stopRecording() : radioStore.startRecording()}
+				class="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 transition-colors hover:bg-[#1E1E24] {radioStore.isRecording
+					? 'text-red-500'
+					: 'text-[#888888] hover:text-white'}"
+				aria-label={radioStore.isRecording ? 'Stop recording and save MP3' : 'Record MP3 clip'}
+				title={radioStore.isRecording ? 'Stop & save MP3' : 'Record MP3 clip'}
+			>
+				{#if radioStore.isRecording}
+					<Square class="h-3.5 w-3.5 fill-current" />
+					<span class="text-[11px] font-bold tabular-nums">{radioStore.recordingSeconds}s</span>
+				{:else}
+					<Circle class="h-3.5 w-3.5" />
+				{/if}
+			</button>
+
 			<button
 				type="button"
 				onclick={() => (showAudioControls = !showAudioControls)}

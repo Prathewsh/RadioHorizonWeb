@@ -1,4 +1,5 @@
 /* eslint-disable svelte/prefer-svelte-reactivity -- Query parameters and maps here are temporary request data. */
+import { Mp3Encoder } from '@breezystack/lamejs';
 import type {
 	ActiveTab,
 	AppSettings,
@@ -197,12 +198,18 @@ class RadioStore {
 	volume = $state<number>(loadFromStorage(VOLUME_KEY, 0.85));
 	muted = $state<boolean>(false);
 	eqPreset = $state<EqPreset>(loadFromStorage(EQ_KEY, 'flat'));
+	isRecording = $state<boolean>(false);
+	recordingSeconds = $state<number>(0);
 
 	private audio: HTMLAudioElement | null = null;
 	private audioContext: AudioContext | null = null;
 	private analyser: AnalyserNode | null = null;
 	private lowFilter: BiquadFilterNode | null = null;
 	private midFilter: BiquadFilterNode | null = null;
+	private recordDest: MediaStreamAudioDestinationNode | null = null;
+	private mediaRecorder: MediaRecorder | null = null;
+	private recordedChunks: Blob[] = [];
+	private recordTimer: ReturnType<typeof setInterval> | null = null;
 	private statsTimer: ReturnType<typeof setInterval> | null = null;
 	private statsTickCount = 0;
 
@@ -232,11 +239,14 @@ class RadioStore {
 				lowFilter.connect(midFilter);
 				midFilter.connect(context.destination);
 				midFilter.connect(analyser);
+				const recordDest = context.createMediaStreamDestination();
+				midFilter.connect(recordDest);
 
 				this.audioContext = context;
 				this.analyser = analyser;
 				this.lowFilter = lowFilter;
 				this.midFilter = midFilter;
+				this.recordDest = recordDest;
 				this.applyEqToFilters(this.eqPreset);
 			} catch {
 				return;
@@ -532,6 +542,95 @@ class RadioStore {
 	toggleMute(): void {
 		this.muted = !this.muted;
 		if (this.audio) this.audio.volume = this.muted ? 0 : this.volume;
+	}
+
+	startRecording(): void {
+		if (this.isRecording || !this.recordDest || !this.currentStation) return;
+		if (typeof MediaRecorder === 'undefined') return;
+		const stationName = this.currentStation.name;
+		this.recordedChunks = [];
+		const recorder = new MediaRecorder(this.recordDest.stream);
+		recorder.ondataavailable = (e) => {
+			if (e.data.size > 0) this.recordedChunks.push(e.data);
+		};
+		recorder.onstop = () => {
+			void this.exportRecordingAsMp3(stationName);
+		};
+		this.mediaRecorder = recorder;
+		recorder.start(250);
+		this.isRecording = true;
+		this.recordingSeconds = 0;
+		this.recordTimer = setInterval(() => {
+			this.recordingSeconds += 1;
+		}, 1000);
+	}
+
+	stopRecording(): void {
+		if (!this.isRecording) return;
+		this.isRecording = false;
+		if (this.recordTimer) {
+			clearInterval(this.recordTimer);
+			this.recordTimer = null;
+		}
+		if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+			this.mediaRecorder.stop();
+		}
+	}
+
+	private async exportRecordingAsMp3(stationName: string): Promise<void> {
+		if (!this.recordedChunks.length || !this.audioContext) return;
+		try {
+			const blob = new Blob(this.recordedChunks, { type: this.recordedChunks[0].type });
+			const arrayBuffer = await blob.arrayBuffer();
+			const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
+
+			const channels = Math.min(2, audioBuffer.numberOfChannels);
+			const sampleRate = audioBuffer.sampleRate;
+			const encoder = new Mp3Encoder(channels, sampleRate, 128);
+			const mp3Data: BlobPart[] = [];
+
+			const toInt16 = (float32: Float32Array) => {
+				const int16 = new Int16Array(float32.length);
+				for (let i = 0; i < float32.length; i++) {
+					const s = Math.max(-1, Math.min(1, float32[i]));
+					int16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+				}
+				return int16;
+			};
+
+			const left = toInt16(audioBuffer.getChannelData(0));
+			const right = channels > 1 ? toInt16(audioBuffer.getChannelData(1)) : left;
+			const blockSize = 1152;
+
+			for (let i = 0; i < left.length; i += blockSize) {
+				const leftChunk = left.subarray(i, i + blockSize);
+				const rightChunk = right.subarray(i, i + blockSize);
+				const buf =
+					channels > 1
+						? encoder.encodeBuffer(leftChunk, rightChunk)
+						: encoder.encodeBuffer(leftChunk);
+				if (buf.length > 0) mp3Data.push(new Uint8Array(buf));
+			}
+			const endBuf = encoder.flush();
+			if (endBuf.length > 0) mp3Data.push(new Uint8Array(endBuf));
+
+			const mp3Blob = new Blob(mp3Data, { type: 'audio/mp3' });
+			const url = URL.createObjectURL(mp3Blob);
+			const link = document.createElement('a');
+			const slug =
+				stationName
+					.toLowerCase()
+					.replace(/[^a-z0-9]+/g, '-')
+					.replace(/^-|-$/g, '') || 'clip';
+			link.href = url;
+			link.download = `horizon-${slug}.mp3`;
+			link.click();
+			URL.revokeObjectURL(url);
+		} catch {
+			// Ignore decode/encode errors on non-CORS or empty streams
+		} finally {
+			this.recordedChunks = [];
+		}
 	}
 
 	addCustomStation(name: string, url: string, country = 'Custom', tags = ''): void {
