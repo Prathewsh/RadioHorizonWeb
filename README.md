@@ -2,10 +2,12 @@
 
 Radio Horizon Web is an internet radio player with a full-screen 3D globe, a searchable worldwide station directory, and live playback.
 
-<p align="center">
-  <img src="horizon.png" alt="Radio Horizon" width="72%" />
-  <img src="mobile.png" alt="Radio Horizon Mobile" width="24%" />
-</p>
+<table>
+  <tr>
+    <td valign="middle"><img src="horizon.png" alt="Radio Horizon" /></td>
+    <td valign="middle" width="26%"><img src="mobile.png" alt="Radio Horizon Mobile" /></td>
+  </tr>
+</table>
 
 ## Features
 
