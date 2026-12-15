@@ -199,33 +199,30 @@
 		{/each}
 	</div>
 
-	<!-- Search Bar -->
-	<div class="relative mt-5">
-		<Search
-			class="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#666666]"
-		/>
-		<input
-			type="text"
-			bind:value={searchQuery}
-			placeholder="Search stations by name or tag..."
-			class="w-full rounded-2xl border-none bg-[#1E1E24] py-3.5 pr-4 pl-11 text-sm text-white placeholder-[#666666] focus:ring-1 focus:ring-[#00FF7F] focus:outline-none"
-		/>
-	</div>
-
-	<!-- Country Filter Chips -->
-	<div class="mt-4 flex gap-2.5 overflow-x-auto pb-2">
-		{#each countryChips as country (country)}
-			{@const isActive = selectedCountry === country}
-			<button
-				type="button"
-				onclick={() => (selectedCountry = country)}
-				class="shrink-0 cursor-pointer rounded-full px-4 py-2 text-[11px] font-bold tracking-wider uppercase transition-colors {isActive
-					? 'bg-[#00FF7F] text-[#0F0F13]'
-					: 'bg-[#1E1E24] text-[#CCCCCC] hover:bg-[#2A2A32]'}"
-			>
-				{country}
-			</button>
-		{/each}
+	<!-- Search & Country Filter -->
+	<div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+		<div class="relative flex-1">
+			<Search
+				class="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#666666]"
+			/>
+			<input
+				type="text"
+				bind:value={searchQuery}
+				placeholder="Search stations by name or tag..."
+				class="w-full rounded-2xl border-none bg-[#1E1E24] py-3.5 pr-4 pl-11 text-sm text-white placeholder-[#666666] focus:ring-1 focus:ring-[#00FF7F] focus:outline-none"
+			/>
+		</div>
+		<select
+			bind:value={selectedCountry}
+			aria-label="Filter by country"
+			class="cursor-pointer rounded-2xl border-none bg-[#1E1E24] px-4 py-3.5 text-xs font-bold tracking-wider text-white uppercase focus:ring-1 focus:ring-[#00FF7F] focus:outline-none sm:w-56"
+		>
+			{#each countryChips as country (country)}
+				<option value={country} class="bg-[#141419] text-white">
+					{country === 'ALL' ? 'All Countries' : country}
+				</option>
+			{/each}
+		</select>
 	</div>
 
 	<!-- Station List -->
