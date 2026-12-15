@@ -472,9 +472,9 @@
 		class="pointer-events-none relative z-10 flex w-full items-start justify-between px-5 pt-4 lg:items-center lg:pr-3"
 	>
 		<div>
-			<p class="text-[11px] font-bold tracking-[0.2em] text-[#00FF7F] uppercase">RADIO</p>
+			<p class="text-[11px] font-bold tracking-[0.2em] text-[#00FF7F] uppercase">RADIO HORIZON</p>
 			<h1 class="text-[28px] leading-tight font-bold tracking-tight text-white">
-				Horizon Explorer
+				Explorer
 			</h1>
 			{#if radioStore.settings.globeMode === 'high_fidelity'}
 				<p class="mt-1 text-xs font-medium text-[#00FF7F]">High Fidelity mode enabled</p>

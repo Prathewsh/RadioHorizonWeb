@@ -66,7 +66,7 @@
 			ctx.fillStyle = '#38BDF8';
 			ctx.font = '700 10px Figtree, sans-serif';
 			ctx.textAlign = 'center';
-			ctx.fillText('HORIZON EXPLORER · LISTEN TOGETHER', w / 2, 28);
+			ctx.fillText('RADIO HORIZON · LISTEN TOGETHER', w / 2, 28);
 
 			// Station name
 			ctx.fillStyle = '#FFFFFF';
@@ -117,7 +117,7 @@
 		if (navigator.share) {
 			try {
 				await navigator.share({
-					title: `Listen to ${name} on Horizon Explorer`,
+					title: `Listen to ${name} on Radio Horizon Explorer`,
 					text: `Tune in to ${name} with me!`,
 					url
 				});
