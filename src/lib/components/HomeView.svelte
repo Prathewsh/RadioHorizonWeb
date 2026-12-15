@@ -363,7 +363,7 @@
 				.arcStartLng((d: object) => (d as ConstellationArc).startLng)
 				.arcEndLat((d: object) => (d as ConstellationArc).endLat)
 				.arcEndLng((d: object) => (d as ConstellationArc).endLng)
-				.arcColor(() => ['rgba(0, 255, 127, 0.85)', 'rgba(51, 255, 165, 0.35)'])
+				.arcColor(() => ['rgba(255, 140, 0, 0.9)', 'rgba(255, 59, 48, 0.45)'])
 				.arcDashLength(0.45)
 				.arcDashGap(0.25)
 				.arcDashAnimateTime(1800)
