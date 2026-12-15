@@ -1,5 +1,4 @@
 /* eslint-disable svelte/prefer-svelte-reactivity -- Query parameters and maps here are temporary request data. */
-import { Mp3Encoder } from '@breezystack/lamejs';
 import type {
 	ActiveTab,
 	AppSettings,
@@ -199,6 +198,8 @@ class RadioStore {
 	muted = $state<boolean>(false);
 	eqPreset = $state<EqPreset>(loadFromStorage(EQ_KEY, 'flat'));
 	isRecording = $state<boolean>(false);
+	isSavingRecording = $state(false);
+	recordingError = $state<string | null>(null);
 	recordingSeconds = $state<number>(0);
 
 	private audio: HTMLAudioElement | null = null;
@@ -208,7 +209,6 @@ class RadioStore {
 	private midFilter: BiquadFilterNode | null = null;
 	private recordDest: MediaStreamAudioDestinationNode | null = null;
 	private mediaRecorder: MediaRecorder | null = null;
-	private recordedChunks: Blob[] = [];
 	private recordTimer: ReturnType<typeof setInterval> | null = null;
 	private statsTimer: ReturnType<typeof setInterval> | null = null;
 	private statsTickCount = 0;
@@ -270,10 +270,12 @@ class RadioStore {
 				this.playbackError = null;
 			});
 			this.audio.addEventListener('pause', () => {
+				this.stopRecording();
 				this.isPlaying = false;
 				this.isBuffering = false;
 			});
 			this.audio.addEventListener('ended', () => {
+				this.stopRecording();
 				this.isPlaying = false;
 				this.isBuffering = false;
 			});
@@ -281,6 +283,7 @@ class RadioStore {
 				this.isBuffering = true;
 			});
 			this.audio.addEventListener('error', () => {
+				this.stopRecording();
 				this.isPlaying = false;
 				this.isBuffering = false;
 				this.playbackError = 'Stream unavailable';
@@ -374,6 +377,8 @@ class RadioStore {
 			return;
 		}
 
+		this.stopRecording();
+		this.recordingError = null;
 		this.currentStation = station;
 		this.isBuffering = true;
 		this.isPlaying = false;
@@ -461,9 +466,11 @@ class RadioStore {
 	}
 
 	stopPlayback(): void {
+		this.stopRecording();
 		if (this.audio) {
 			this.audio.pause();
-			this.audio.src = '';
+			this.audio.removeAttribute('src');
+			this.audio.load();
 		}
 		this.currentStation = null;
 		this.stationWeather = null;
@@ -545,42 +552,63 @@ class RadioStore {
 	}
 
 	startRecording(): void {
-		if (this.isRecording || !this.recordDest || !this.currentStation) return;
-		if (typeof MediaRecorder === 'undefined') return;
+		if (this.mediaRecorder || this.isSavingRecording || !this.isPlaying || !this.currentStation)
+			return;
+
+		this.recordingError = null;
+		if (!this.recordDest || typeof MediaRecorder === 'undefined') {
+			this.recordingError = 'Recording is unavailable in this browser';
+			return;
+		}
+
 		const stationName = this.currentStation.name;
-		this.recordedChunks = [];
-		const recorder = new MediaRecorder(this.recordDest.stream);
-		recorder.ondataavailable = (e) => {
-			if (e.data.size > 0) this.recordedChunks.push(e.data);
-		};
-		recorder.onstop = () => {
-			void this.exportRecordingAsMp3(stationName);
-		};
-		this.mediaRecorder = recorder;
-		recorder.start(250);
-		this.isRecording = true;
-		this.recordingSeconds = 0;
-		this.recordTimer = setInterval(() => {
-			this.recordingSeconds += 1;
-		}, 1000);
+		const chunks: Blob[] = [];
+		try {
+			const recorder = new MediaRecorder(this.recordDest.stream);
+			let failed = false;
+			recorder.ondataavailable = (event) => {
+				if (event.data.size > 0) chunks.push(event.data);
+			};
+			recorder.onerror = () => {
+				failed = true;
+				this.recordingError = 'Recording failed';
+			};
+			recorder.onstop = () => {
+				this.mediaRecorder = null;
+				this.isRecording = false;
+				if (this.recordTimer !== null) {
+					clearInterval(this.recordTimer);
+					this.recordTimer = null;
+				}
+				if (!failed) void this.exportRecordingAsMp3(stationName, chunks);
+			};
+			recorder.start(250);
+			this.mediaRecorder = recorder;
+			this.isRecording = true;
+			this.recordingSeconds = 0;
+			this.recordTimer = setInterval(() => {
+				this.recordingSeconds += 1;
+			}, 1000);
+		} catch {
+			this.recordingError = 'Unable to start recording';
+		}
 	}
 
 	stopRecording(): void {
-		if (!this.isRecording) return;
-		this.isRecording = false;
-		if (this.recordTimer) {
-			clearInterval(this.recordTimer);
-			this.recordTimer = null;
-		}
 		if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
 			this.mediaRecorder.stop();
 		}
 	}
 
-	private async exportRecordingAsMp3(stationName: string): Promise<void> {
-		if (!this.recordedChunks.length || !this.audioContext) return;
+	private async exportRecordingAsMp3(stationName: string, chunks: Blob[]): Promise<void> {
+		if (chunks.length === 0 || !this.audioContext) {
+			this.recordingError = 'No audio was recorded';
+			return;
+		}
+		this.isSavingRecording = true;
 		try {
-			const blob = new Blob(this.recordedChunks, { type: this.recordedChunks[0].type });
+			const { Mp3Encoder } = await import('@breezystack/lamejs');
+			const blob = new Blob(chunks, { type: chunks[0].type });
 			const arrayBuffer = await blob.arrayBuffer();
 			const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
 
@@ -614,7 +642,7 @@ class RadioStore {
 			const endBuf = encoder.flush();
 			if (endBuf.length > 0) mp3Data.push(new Uint8Array(endBuf));
 
-			const mp3Blob = new Blob(mp3Data, { type: 'audio/mp3' });
+			const mp3Blob = new Blob(mp3Data, { type: 'audio/mpeg' });
 			const url = URL.createObjectURL(mp3Blob);
 			const link = document.createElement('a');
 			const slug =
@@ -625,11 +653,11 @@ class RadioStore {
 			link.href = url;
 			link.download = `horizon-${slug}.mp3`;
 			link.click();
-			URL.revokeObjectURL(url);
+			setTimeout(() => URL.revokeObjectURL(url), 1000);
 		} catch {
-			// Ignore decode/encode errors on non-CORS or empty streams
+			this.recordingError = 'Unable to save the MP3 recording';
 		} finally {
-			this.recordedChunks = [];
+			this.isSavingRecording = false;
 		}
 	}
 

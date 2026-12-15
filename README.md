@@ -25,6 +25,7 @@
 - **Signals (Broadcasters).** Browse the worldwide Radio Browser directory, including stations without map coordinates. Launch **Curated Moods / Vibes** (`Lo-Fi`, `Jazz`, `News` with a live pulsing indicator, `Classical`, `Ambient`, `Rock`, `Electronic`), search by station name or tag, filter by country dropdown or saved preferences, and use **Load More Signals** to fetch additional results.
 - **Library, Custom Stations & Listening Profile.** Save stations to your Wishlist, revisit recently played stations, add your own **Custom Stations** by stream URL, and view your local **Listening Profile** (total listening time, top countries, and top genres).
 - **Mini-Player & Audio Controls.** Pause, resume, stop, wishlist, or share the current station, with a smooth expandable **Volume & Equalizer** panel (`Flat`, `Bass Boost`, `Voice` via Web Audio) and a red pulsing indicator for live news stations.
+- **MP3 Recording.** Record the current live stream from the mini-player. The timer shows how long you’ve been recording, and stopping the recording downloads the clip as an MP3. Pausing playback, stopping the stream, or switching stations also ends the recording and saves the clip.
 - **Settings and navigation.** Configure Globe Visuals, toggle Constellation Arcs and optional Atmosphere Glow with iOS-style switches, save preferred countries and languages, clear your Wishlist or listening history, or reset all local app data. The desktop sidebar includes a GitHub star link above Settings, and mobile navigation uses a floating bottom bar.
 
 ### Globe modes

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Home, Radio, Heart, Globe, Settings, Star, Download, Orbit } from 'lucide-svelte';
+	import { Home, Radio, Heart, Settings, Star, Download, Orbit } from 'lucide-svelte';
 	import { radioStore } from '#lib/radio.svelte';
 	import logo from '#lib/assets/logo.png';
 	import type { ActiveTab } from '#lib/types';

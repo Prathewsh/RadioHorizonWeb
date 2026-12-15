@@ -193,9 +193,7 @@
 			</div>
 
 			<div class="rounded-2xl border border-white/[0.06] bg-[#141419] p-5">
-				<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">
-					TOP GENRES
-				</p>
+				<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">TOP GENRES</p>
 				{#if topGenres.length === 0}
 					<p class="mt-2 text-xs text-[#666666]">Listen to stations to track genres.</p>
 				{:else}
@@ -211,84 +209,85 @@
 			</div>
 		</div>
 	{:else}
-
-	<!-- Content -->
-	{#if displayedStations.length === 0}
-		<div class="flex flex-1 flex-col items-center justify-center py-24 text-center">
-			<p class="text-base font-medium text-[#888888]">
-				{activeSubTab === 'wishlist' ? 'Your wishlist is empty' : 'No recent signals'}
-			</p>
-			<p class="mt-1.5 text-xs text-[#555555]">
-				{activeSubTab === 'wishlist'
-					? 'Save stations to find them later'
-					: 'Stations you tune into will appear here'}
-			</p>
-		</div>
-	{:else}
-		<div class="mt-4 divide-y divide-white/[0.04] lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0">
-			{#each displayedStations as station (station.stationuuid)}
-				{@const isCurrent = radioStore.currentStation?.stationuuid === station.stationuuid}
-				{@const wishlisted = radioStore.isWishlisted(station.stationuuid)}
-				<div class="flex items-center justify-between gap-3 py-4">
-					<button
-						type="button"
-						onclick={() => radioStore.playStation(station)}
-						class="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-left"
-					>
-						<span
-							class="h-2 w-2 shrink-0 rounded-full {isCurrent && radioStore.isPlaying
-								? 'bg-[#00FF7F] shadow-[0_0_8px_#00FF7F]'
-								: isCurrent
-									? 'bg-[#00FF7F]'
-									: 'bg-[#2A2A32]'}"
-						></span>
-						<div class="min-w-0 flex-1">
-							<p
-								class="truncate text-[15px] font-medium {isCurrent
-									? 'text-[#00FF7F]'
-									: 'text-white'}"
-							>
-								{station.name}
-							</p>
-							<p class="mt-0.5 truncate text-xs text-[#666666]">
-								{station.country || 'Global'}
-							</p>
-						</div>
-					</button>
-
-					<div class="flex shrink-0 items-center gap-2">
-						<button
-							type="button"
-							onclick={() => radioStore.toggleWishlist(station)}
-							class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#444444] transition-colors hover:bg-[#1E1E24] hover:text-white"
-							aria-label="Toggle wishlist"
-						>
-							<Heart class="h-4 w-4 {wishlisted ? 'fill-[#00FF7F] text-[#00FF7F]' : ''}" />
-						</button>
+		<!-- Content -->
+		{#if displayedStations.length === 0}
+			<div class="flex flex-1 flex-col items-center justify-center py-24 text-center">
+				<p class="text-base font-medium text-[#888888]">
+					{activeSubTab === 'wishlist' ? 'Your wishlist is empty' : 'No recent signals'}
+				</p>
+				<p class="mt-1.5 text-xs text-[#555555]">
+					{activeSubTab === 'wishlist'
+						? 'Save stations to find them later'
+						: 'Stations you tune into will appear here'}
+				</p>
+			</div>
+		{:else}
+			<div
+				class="mt-4 divide-y divide-white/[0.04] lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0"
+			>
+				{#each displayedStations as station (station.stationuuid)}
+					{@const isCurrent = radioStore.currentStation?.stationuuid === station.stationuuid}
+					{@const wishlisted = radioStore.isWishlisted(station.stationuuid)}
+					<div class="flex items-center justify-between gap-3 py-4">
 						<button
 							type="button"
 							onclick={() => radioStore.playStation(station)}
-							class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[#1E1E24] {isCurrent
-								? 'text-[#00FF7F]'
-								: 'text-[#444444] hover:text-white'}"
-							aria-label="Play station"
+							class="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-left"
 						>
-							<Radio class="h-4 w-4" />
+							<span
+								class="h-2 w-2 shrink-0 rounded-full {isCurrent && radioStore.isPlaying
+									? 'bg-[#00FF7F] shadow-[0_0_8px_#00FF7F]'
+									: isCurrent
+										? 'bg-[#00FF7F]'
+										: 'bg-[#2A2A32]'}"
+							></span>
+							<div class="min-w-0 flex-1">
+								<p
+									class="truncate text-[15px] font-medium {isCurrent
+										? 'text-[#00FF7F]'
+										: 'text-white'}"
+								>
+									{station.name}
+								</p>
+								<p class="mt-0.5 truncate text-xs text-[#666666]">
+									{station.country || 'Global'}
+								</p>
+							</div>
 						</button>
-						{#if activeSubTab === 'custom'}
+
+						<div class="flex shrink-0 items-center gap-2">
 							<button
 								type="button"
-								onclick={() => radioStore.removeCustomStation(station.stationuuid)}
-								class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#444444] transition-colors hover:bg-[#1E1E24] hover:text-[#FF4B4B]"
-								aria-label="Delete custom station"
+								onclick={() => radioStore.toggleWishlist(station)}
+								class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#444444] transition-colors hover:bg-[#1E1E24] hover:text-white"
+								aria-label="Toggle wishlist"
 							>
-								<Trash2 class="h-4 w-4" />
+								<Heart class="h-4 w-4 {wishlisted ? 'fill-[#00FF7F] text-[#00FF7F]' : ''}" />
 							</button>
-						{/if}
+							<button
+								type="button"
+								onclick={() => radioStore.playStation(station)}
+								class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[#1E1E24] {isCurrent
+									? 'text-[#00FF7F]'
+									: 'text-[#444444] hover:text-white'}"
+								aria-label="Play station"
+							>
+								<Radio class="h-4 w-4" />
+							</button>
+							{#if activeSubTab === 'custom'}
+								<button
+									type="button"
+									onclick={() => radioStore.removeCustomStation(station.stationuuid)}
+									class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#444444] transition-colors hover:bg-[#1E1E24] hover:text-[#FF4B4B]"
+									aria-label="Delete custom station"
+								>
+									<Trash2 class="h-4 w-4" />
+								</button>
+							{/if}
+						</div>
 					</div>
-				</div>
-			{/each}
-		</div>
-	{/if}
+				{/each}
+			</div>
+		{/if}
 	{/if}
 </div>

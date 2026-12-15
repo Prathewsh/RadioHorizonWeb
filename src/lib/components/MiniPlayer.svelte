@@ -129,7 +129,11 @@
 	function downloadQr(name: string) {
 		if (!qrCanvas) return;
 		const link = document.createElement('a');
-		const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'station';
+		const slug =
+			name
+				.toLowerCase()
+				.replace(/[^a-z0-9]+/g, '-')
+				.replace(/^-|-$/g, '') || 'station';
 		link.download = `horizon-${slug}-qr.png`;
 		link.href = qrCanvas.toDataURL('image/png');
 		link.click();
@@ -159,121 +163,127 @@
 		class="fixed bottom-24 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 flex-col rounded-2xl border border-white/10 bg-[#141419]/95 px-4 py-3 shadow-2xl backdrop-blur-md"
 	>
 		<div class="flex items-center justify-between gap-3">
-		<div class="flex min-w-0 flex-1 items-center gap-3">
-			<div class="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
-				{#if radioStore.isPlaying}
+			<div class="flex min-w-0 flex-1 items-center gap-3">
+				<div class="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
+					{#if radioStore.isPlaying}
+						<span
+							class="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 {isNews
+								? 'bg-red-400'
+								: 'bg-[#00FF7F]'}"
+						></span>
+					{/if}
 					<span
-						class="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 {isNews
-							? 'bg-red-400'
-							: 'bg-[#00FF7F]'}"
+						class="relative inline-flex h-2.5 w-2.5 rounded-full {radioStore.playbackError
+							? 'bg-[#FF4B4B]'
+							: radioStore.isPlaying
+								? isNews
+									? 'bg-red-500'
+									: 'bg-[#00FF7F]'
+								: 'bg-[#888888]'}"
 					></span>
-				{/if}
-				<span
-					class="relative inline-flex h-2.5 w-2.5 rounded-full {radioStore.playbackError
-						? 'bg-[#FF4B4B]'
-						: radioStore.isPlaying
-							? isNews
-								? 'bg-red-500'
-								: 'bg-[#00FF7F]'
-							: 'bg-[#888888]'}"
-				></span>
+				</div>
+
+				<button
+					type="button"
+					onclick={() => (showShareModal = true)}
+					class="min-w-0 flex-1 cursor-pointer text-left"
+					title="Click to share currently playing station"
+				>
+					<p class="truncate text-sm font-semibold text-white">{station.name}</p>
+					<p class="truncate text-xs text-[#888888]">
+						{#if radioStore.playbackError}
+							<span class="text-[#FF4B4B]">{radioStore.playbackError}</span>
+						{:else if radioStore.recordingError}
+							<span class="text-[#FF4B4B]">{radioStore.recordingError}</span>
+						{:else if radioStore.isSavingRecording}
+							Saving MP3…
+						{:else if radioStore.isBuffering}
+							Connecting signal...
+						{:else if radioStore.isPlaying}
+							Live · {station.country || 'Global'}
+						{:else}
+							Paused · {station.country || 'Global'}
+						{/if}
+					</p>
+				</button>
 			</div>
 
-			<button
-				type="button"
-				onclick={() => (showShareModal = true)}
-				class="min-w-0 flex-1 cursor-pointer text-left"
-				title="Click to share currently playing station"
-			>
-				<p class="truncate text-sm font-semibold text-white">{station.name}</p>
-				<p class="truncate text-xs text-[#888888]">
-					{#if radioStore.playbackError}
-						<span class="text-[#FF4B4B]">{radioStore.playbackError}</span>
-					{:else if radioStore.isBuffering}
-						Connecting signal...
-					{:else if radioStore.isPlaying}
-						Live · {station.country || 'Global'}
+			<div class="flex items-center gap-1.5">
+				<button
+					type="button"
+					onclick={() =>
+						radioStore.isRecording ? radioStore.stopRecording() : radioStore.startRecording()}
+					disabled={!radioStore.isRecording &&
+						(!radioStore.isPlaying || radioStore.isSavingRecording)}
+					class="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 transition-colors hover:bg-[#1E1E24] disabled:cursor-not-allowed disabled:opacity-50 {radioStore.isRecording
+						? 'text-red-500'
+						: 'text-[#888888] hover:text-white'}"
+					aria-label={radioStore.isRecording ? 'Stop recording and save MP3' : 'Record MP3 clip'}
+					title={radioStore.isRecording ? 'Stop & save MP3' : 'Record MP3 clip'}
+				>
+					{#if radioStore.isRecording}
+						<Square class="h-3.5 w-3.5 fill-current" />
+						<span class="text-[11px] font-bold tabular-nums">{radioStore.recordingSeconds}s</span>
 					{:else}
-						Paused · {station.country || 'Global'}
+						<Circle class="h-3.5 w-3.5" />
 					{/if}
-				</p>
-			</button>
-		</div>
+				</button>
 
-		<div class="flex items-center gap-1.5">
-			<button
-				type="button"
-				onclick={() =>
-					radioStore.isRecording ? radioStore.stopRecording() : radioStore.startRecording()}
-				class="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 transition-colors hover:bg-[#1E1E24] {radioStore.isRecording
-					? 'text-red-500'
-					: 'text-[#888888] hover:text-white'}"
-				aria-label={radioStore.isRecording ? 'Stop recording and save MP3' : 'Record MP3 clip'}
-				title={radioStore.isRecording ? 'Stop & save MP3' : 'Record MP3 clip'}
-			>
-				{#if radioStore.isRecording}
-					<Square class="h-3.5 w-3.5 fill-current" />
-					<span class="text-[11px] font-bold tabular-nums">{radioStore.recordingSeconds}s</span>
-				{:else}
-					<Circle class="h-3.5 w-3.5" />
-				{/if}
-			</button>
+				<button
+					type="button"
+					onclick={() => (showAudioControls = !showAudioControls)}
+					class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[#1E1E24] {showAudioControls
+						? 'text-[#00FF7F]'
+						: 'text-[#888888] hover:text-white'}"
+					aria-label="Volume and Equalizer"
+					title="Volume & Equalizer"
+				>
+					<SlidersHorizontal class="h-4 w-4" />
+				</button>
 
-			<button
-				type="button"
-				onclick={() => (showAudioControls = !showAudioControls)}
-				class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[#1E1E24] {showAudioControls
-					? 'text-[#00FF7F]'
-					: 'text-[#888888] hover:text-white'}"
-				aria-label="Volume and Equalizer"
-				title="Volume & Equalizer"
-			>
-				<SlidersHorizontal class="h-4 w-4" />
-			</button>
+				<button
+					type="button"
+					onclick={() => (showShareModal = true)}
+					class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#888888] transition-colors hover:bg-[#1E1E24] hover:text-white"
+					aria-label="Share station link and QR"
+					title="Listen together (share link & QR)"
+				>
+					<Share2 class="h-4 w-4" />
+				</button>
 
-			<button
-				type="button"
-				onclick={() => (showShareModal = true)}
-				class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#888888] transition-colors hover:bg-[#1E1E24] hover:text-white"
-				aria-label="Share station link and QR"
-				title="Listen together (share link & QR)"
-			>
-				<Share2 class="h-4 w-4" />
-			</button>
+				<button
+					type="button"
+					onclick={() => radioStore.toggleWishlist(station)}
+					class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#888888] transition-colors hover:bg-[#1E1E24] hover:text-white"
+					aria-label="Toggle wishlist"
+				>
+					<Heart class="h-4 w-4 {wishlisted ? 'fill-[#00FF7F] text-[#00FF7F]' : ''}" />
+				</button>
 
-			<button
-				type="button"
-				onclick={() => radioStore.toggleWishlist(station)}
-				class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#888888] transition-colors hover:bg-[#1E1E24] hover:text-white"
-				aria-label="Toggle wishlist"
-			>
-				<Heart class="h-4 w-4 {wishlisted ? 'fill-[#00FF7F] text-[#00FF7F]' : ''}" />
-			</button>
+				<button
+					type="button"
+					onclick={() => radioStore.togglePlay()}
+					class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#00FF7F] text-[#0F0F13] transition-transform active:scale-95"
+					aria-label={radioStore.isPlaying ? 'Pause' : 'Play'}
+				>
+					{#if radioStore.isBuffering}
+						<Loader2 class="h-4 w-4 animate-spin" />
+					{:else if radioStore.isPlaying}
+						<Pause class="h-4 w-4 fill-current" />
+					{:else}
+						<Play class="ml-0.5 h-4 w-4 fill-current" />
+					{/if}
+				</button>
 
-			<button
-				type="button"
-				onclick={() => radioStore.togglePlay()}
-				class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#00FF7F] text-[#0F0F13] transition-transform active:scale-95"
-				aria-label={radioStore.isPlaying ? 'Pause' : 'Play'}
-			>
-				{#if radioStore.isBuffering}
-					<Loader2 class="h-4 w-4 animate-spin" />
-				{:else if radioStore.isPlaying}
-					<Pause class="h-4 w-4 fill-current" />
-				{:else}
-					<Play class="ml-0.5 h-4 w-4 fill-current" />
-				{/if}
-			</button>
-
-			<button
-				type="button"
-				onclick={() => radioStore.stopPlayback()}
-				class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#888888] transition-colors hover:bg-[#1E1E24] hover:text-white"
-				aria-label="Stop playback"
-			>
-				<X class="h-4 w-4" />
-			</button>
-		</div>
+				<button
+					type="button"
+					onclick={() => radioStore.stopPlayback()}
+					class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#888888] transition-colors hover:bg-[#1E1E24] hover:text-white"
+					aria-label="Stop playback"
+				>
+					<X class="h-4 w-4" />
+				</button>
+			</div>
 		</div>
 
 		<div
