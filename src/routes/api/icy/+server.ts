@@ -4,20 +4,22 @@ import type { RequestHandler } from './$types';
 
 async function readStreamBytes(
 	stream: ReadableStream<Uint8Array>,
-	targetBytes: number,
-	controller: AbortController
+	targetBytes: number
 ): Promise<Uint8Array> {
 	const reader = stream.getReader();
 	const chunks: Uint8Array[] = [];
 	let total = 0;
 
-	while (total < targetBytes) {
-		const { value, done } = await reader.read();
-		if (done || !value) break;
-		chunks.push(value);
-		total += value.length;
+	try {
+		while (total < targetBytes) {
+			const { value, done } = await reader.read();
+			if (done || !value) break;
+			chunks.push(value);
+			total += value.length;
+		}
+	} finally {
+		await reader.cancel().catch(() => {});
 	}
-	controller.abort();
 
 	const buffer = new Uint8Array(total);
 	let offset = 0;
@@ -73,7 +75,7 @@ export const GET: RequestHandler = async ({ url }) => {
 
 		const metaint = Number(res.headers.get('icy-metaint') ?? '0');
 		if (metaint > 0) {
-			const buffer = await readStreamBytes(res.body, metaint + 4096, controller);
+			const buffer = await readStreamBytes(res.body, metaint + 4096);
 			if (buffer.length > metaint) {
 				const metaLen = buffer[metaint] * 16;
 				if (metaLen > 0 && buffer.length >= metaint + 1 + metaLen) {
@@ -90,7 +92,7 @@ export const GET: RequestHandler = async ({ url }) => {
 
 		const auddToken = env.AUDD_API_TOKEN?.trim();
 		if (auddToken) {
-			const clip = await readStreamBytes(res.body, 64 * 1024, controller);
+			const clip = await readStreamBytes(res.body, 64 * 1024);
 			if (clip.length > 8192) {
 				const title = await identifyWithAudD(clip, auddToken);
 				return json({ title });
