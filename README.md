@@ -34,7 +34,7 @@ Turn on **Enable Spotify Features** in Preferences and sign in with Spotify. Liv
 
 - **Spotify Library.** Open **Library → Spotify** to browse your playlists, view their tracks, and search for songs.
 - **Browser playback.** Spotify Premium listeners can play full songs in the browser. When full playback is unavailable, you can play a preview in Radio Horizon if Spotify provides one.
-- **Station track matching.** The desktop Spotify card can show artwork and track details when it finds a match for the current radio station.
+- **Now Playing.** While a Spotify song plays in the browser, the desktop Home card shows its artwork, track details, and progress.
 
 ### Globe modes
 

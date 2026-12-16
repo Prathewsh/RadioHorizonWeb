@@ -3,24 +3,6 @@
 	import { spotifyStore } from '#lib/spotify.svelte';
 
 	let clock = $state(Date.now());
-	const bars = [
-		[30, 0],
-		[70, 240],
-		[55, 80],
-		[85, 330],
-		[46, 150],
-		[93, 410],
-		[64, 40],
-		[35, 270],
-		[57, 120],
-		[91, 370],
-		[75, 200],
-		[49, 60],
-		[83, 310],
-		[62, 180],
-		[40, 440],
-		[29, 100]
-	];
 
 	$effect(() => {
 		if (spotifyStore.nowPlaying?.playback.paused !== false) return;
@@ -44,7 +26,7 @@
 	)}
 	<section
 		aria-label="Spotify now playing"
-		class="pointer-events-auto mt-4 w-full max-w-sm rounded-2xl border border-white/10 bg-[#141419] p-4 shadow-2xl lg:mt-0 lg:max-w-none"
+		class="w-full rounded-2xl border border-white/10 bg-[#141419] p-4 shadow-2xl"
 	>
 		<div class="mb-3 flex items-center justify-between gap-3">
 			<h2 class="text-[11px] font-bold tracking-[0.16em] text-[#1ed760] uppercase">Spotify</h2>
@@ -105,22 +87,6 @@
 			</div>
 		{/if}
 
-		<div class="mt-4 flex items-center justify-between gap-4 border-t border-white/10 pt-3">
-			<span class="text-xs font-medium text-[#aaa]">Playback activity</span>
-			<div
-				class="flex h-7 items-center gap-[3px]"
-				class:playing={!playback.paused}
-				aria-hidden="true"
-			>
-				{#each bars as [height, delay] (delay)}
-					<span
-						class="activity-bar w-[3px] rounded-full bg-[#1ed760]"
-						style:height={`${height}%`}
-						style:animation-delay={`-${delay}ms`}
-					></span>
-				{/each}
-			</div>
-		</div>
 		{#if spotifyStore.playbackMessage}
 			<p class="mt-2 text-xs text-[#aaa]" role="status">{spotifyStore.playbackMessage}</p>
 		{/if}
@@ -145,29 +111,5 @@
 	progress::-moz-progress-bar {
 		background: #1ed760;
 		border-radius: 999px;
-	}
-
-	.activity-bar {
-		transform: scaleY(0.2);
-	}
-
-	.playing .activity-bar {
-		animation: playback-activity 720ms ease-in-out infinite alternate;
-	}
-
-	@keyframes playback-activity {
-		from {
-			transform: scaleY(0.28);
-		}
-		to {
-			transform: scaleY(1);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.playing .activity-bar {
-			animation: none;
-			transform: none;
-		}
 	}
 </style>
