@@ -14,10 +14,13 @@
 	import earthImage from '#lib/assets/earth-blue-marble.webp';
 	import earthBump from '#lib/assets/earth-topology.webp';
 	import type { RadioStation } from '#lib/types';
+	import { spotifyStore } from '#lib/spotify.svelte';
 
 	let globeContainer: HTMLDivElement | undefined = $state();
 	let starsCanvas: HTMLCanvasElement | undefined = $state();
 	let spectrumCanvas: HTMLCanvasElement | undefined = $state();
+	const radioSpectrumActive = $derived(radioStore.isPlaying && !radioStore.isBuffering);
+	const spotifyActivityActive = $derived(!radioSpectrumActive && spotifyStore.playingUri !== null);
 	const atmosphereAltitude = 0.18;
 	let globeInstance = $state.raw<(GlobeInstance & { _destructor?: () => void }) | null>(null);
 	let globeAttempt = $state(0);
@@ -174,40 +177,53 @@
 
 	$effect(() => {
 		const canvas = spectrumCanvas;
-		if (!canvas || !radioStore.isPlaying || radioStore.isBuffering) return;
-		const analyser = radioStore.getAudioAnalyser();
+		const spotifyActive = spotifyActivityActive;
+		const analyser = radioSpectrumActive ? radioStore.getAudioAnalyser() : null;
+		if (!canvas || (!analyser && !spotifyActive)) return;
 		const context = canvas.getContext('2d');
-		if (!analyser || !context) return;
+		if (!context) return;
 
 		const { width, height } = canvas;
-		const samples = new Uint8Array(analyser.frequencyBinCount);
 		const barCount = 32;
 		const barWidth = width / barCount;
-		const hzPerBin = analyser.context.sampleRate / analyser.fftSize;
-		const bands = Array.from({ length: barCount + 1 }, (_, index) =>
-			Math.min(samples.length, Math.floor((50 * 240 ** (index / barCount)) / hzPerBin))
-		);
+		const samples = analyser ? new Uint8Array(analyser.frequencyBinCount) : null;
+		const hzPerBin = analyser ? analyser.context.sampleRate / analyser.fftSize : 0;
+		const bands = samples
+			? Array.from({ length: barCount + 1 }, (_, index) =>
+					Math.min(samples.length, Math.floor((50 * 240 ** (index / barCount)) / hzPerBin))
+				)
+			: [];
 		const gradient = context.createLinearGradient(0, 0, 0, height);
 		gradient.addColorStop(0, '#00FF7F');
 		gradient.addColorStop(1, '#006B3C');
 		context.fillStyle = gradient;
+		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 		let frame = 0;
-		function draw() {
-			if (!context || !analyser) return;
-			analyser.getByteFrequencyData(samples);
+		function draw(timestamp: number) {
+			if (!context) return;
+			if (analyser && samples) analyser.getByteFrequencyData(samples);
 			context.clearRect(0, 0, width, height);
+
 			for (let index = 0; index < barCount; index++) {
-				const start = bands[index];
-				const end = Math.max(start + 1, bands[index + 1]);
-				let peak = 0;
-				for (let bin = start; bin < end && bin < samples.length; bin++) {
-					peak = Math.max(peak, samples[bin]);
+				let level = 0;
+				if (samples) {
+					const start = bands[index];
+					const end = Math.max(start + 1, bands[index + 1]);
+					for (let bin = start; bin < end && bin < samples.length; bin++) {
+						level = Math.max(level, samples[bin] / 255);
+					}
+				} else {
+					// Playback status drives this animation independently of the song's audio.
+					const time = reducedMotion.matches ? 0 : timestamp;
+					const wave = Math.sin(time / (190 + (index % 5) * 55) + index * 0.83);
+					level = 0.1 + 0.42 * ((1 + wave) / 2);
 				}
-				const barHeight = (peak / 255) * height;
+				const barHeight = level * height;
 				context.fillRect(index * barWidth, height - barHeight, barWidth - 4, barHeight);
 			}
-			frame = requestAnimationFrame(draw);
+
+			if (analyser || !reducedMotion.matches) frame = requestAnimationFrame(draw);
 		}
 
 		const observer = new ResizeObserver(([entry]) => {
@@ -660,7 +676,13 @@
 				<div class="flex items-center justify-between">
 					<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">VISUALIZER</p>
 					<span class="text-[10px] font-semibold tracking-wider text-[#666666] uppercase">
-						{radioStore.isBuffering ? 'BUFFERING' : radioStore.isPlaying ? 'LIVE' : 'IDLE'}
+						{spotifyActivityActive
+							? 'Spotify activity'
+							: radioStore.isBuffering
+								? 'BUFFERING'
+								: radioStore.isPlaying
+									? 'LIVE'
+									: 'IDLE'}
 					</span>
 				</div>
 				<canvas
