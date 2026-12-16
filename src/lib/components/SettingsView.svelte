@@ -101,18 +101,23 @@
 		<div class="mt-3 divide-y divide-[#1E1E24] rounded-2xl bg-[#141419]">
 			<button
 				type="button"
+				role="switch"
+				aria-checked={spotifyStore.enabled}
+				aria-labelledby="spotify-features-label"
+				aria-describedby="spotify-features-description"
 				onclick={() => spotifyStore.toggleEnabled()}
 				class="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.02]"
 			>
 				<div>
-					<p class="text-[15px] font-semibold text-white">Spotify Track Card</p>
-					<p class="mt-0.5 text-xs text-[#666666]">
-						Show matched Spotify artwork and track info in the corner.
+					<p id="spotify-features-label" class="text-[15px] font-semibold text-white">
+						Enable Spotify Features
+					</p>
+					<p id="spotify-features-description" class="mt-0.5 text-xs text-[#666666]">
+						Sign in to browse playlists, search songs, and play music. Full songs require Spotify Premium.
 					</p>
 				</div>
 				<span
-					role="switch"
-					aria-checked={spotifyStore.enabled}
+					aria-hidden="true"
 					class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors {spotifyStore.enabled
 						? 'bg-[#00FF7F]'
 						: 'bg-[#2A2A32]'}"
@@ -135,7 +140,7 @@
 							{:else if spotifyStore.isConnected}
 								Connected to Spotify.
 							{:else}
-								Connect your Spotify account to look up tracks.
+								Sign in with Spotify to use these features.
 							{/if}
 						</p>
 					</div>
@@ -153,7 +158,7 @@
 							onclick={() => spotifyStore.login()}
 							class="shrink-0 cursor-pointer rounded-xl bg-[#1DB954] px-4 py-2 text-xs font-semibold text-black transition hover:bg-[#1ed760]"
 						>
-							Connect
+							Sign in with Spotify
 						</button>
 					{/if}
 				</div>

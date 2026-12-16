@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import { AUDD_API_TOKEN } from '$app/env/private';
 import type { RequestHandler } from './$types';
 
 async function readStreamBytes(
@@ -90,7 +90,7 @@ export const GET: RequestHandler = async ({ url }) => {
 			}
 		}
 
-		const auddToken = env.AUDD_API_TOKEN?.trim();
+		const auddToken = AUDD_API_TOKEN;
 		if (auddToken) {
 			const clip = await readStreamBytes(res.body, 64 * 1024);
 			if (clip.length > 8192) {

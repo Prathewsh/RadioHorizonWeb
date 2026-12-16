@@ -1,8 +1,13 @@
+import { goto } from '$app/navigation';
 import { page } from '$app/state';
+import { loadSpotifyPlayer, type SpotifyPlayer } from './spotify-player';
 
 const ENV_CLIENT_ID = import.meta.env.VITE_SPOTIFY_CLIENT_ID ?? '';
+const SCOPE_KEY = 'rh_spotify_scope';
+const PLAYBACK_SCOPES = ['streaming', 'user-modify-playback-state'];
 const TOKEN_KEY = 'rh_spotify_token';
 const EXPIRY_KEY = 'rh_spotify_expiry';
+const STATE_KEY = 'rh_spotify_state';
 const VERIFIER_KEY = 'rh_spotify_verifier';
 const ENABLED_KEY = 'rh_spotify_enabled';
 const CLIENT_ID_KEY = 'rh_spotify_client_id';
@@ -14,6 +19,7 @@ export interface SpotifyTrack {
 	album: string;
 	artworkUrl: string | null;
 	previewUrl?: string | null;
+	playbackUri?: string;
 	spotifyUrl: string;
 }
 
@@ -21,7 +27,7 @@ export interface SpotifyPlaylist {
 	id: string;
 	name: string;
 	imageUrl: string | null;
-	trackCount: number;
+	trackCount: number | null;
 }
 
 export interface SpotifyProfile {
@@ -29,6 +35,51 @@ export interface SpotifyProfile {
 	avatarUrl: string | null;
 	followers: number;
 	profileUrl: string;
+}
+
+type PlaylistData = {
+	id: string;
+	name: string;
+	images?: { url: string }[];
+	items?: { total?: number };
+	tracks?: { total?: number };
+};
+
+type TrackData = {
+	id: string;
+	name: string;
+	artists?: { name: string }[];
+	album?: { name: string; images?: { url: string }[] };
+	preview_url?: string | null;
+	uri?: string;
+	is_playable?: boolean;
+	external_urls?: { spotify?: string };
+};
+
+type PlaylistEntry = { item?: TrackData | null; track?: TrackData | null };
+
+function toTrack(item: TrackData): SpotifyTrack {
+	return {
+		id: item.id,
+		name: item.name,
+		artist: item.artists?.map((artist) => artist.name).join(', ') ?? '',
+		album: item.album?.name ?? '',
+		artworkUrl: item.album?.images?.[2]?.url ?? item.album?.images?.[0]?.url ?? null,
+		previewUrl: item.preview_url ?? null,
+		playbackUri:
+			item.is_playable !== false && item.uri?.startsWith('spotify:track:') ? item.uri : undefined,
+		spotifyUrl: item.external_urls?.spotify ?? 'https://open.spotify.com'
+	};
+}
+
+function playlistError(status: number, contents: boolean): string {
+	if (status === 403 || (contents && status === 404)) {
+		return contents
+			? 'Spotify could not provide this playlist’s tracks. Open it in Spotify.'
+			: 'Spotify denied playlist access. Check that your account is authorized for this Spotify app.';
+	}
+	if (status === 429) return 'Spotify rate limit reached. Wait a moment and try again.';
+	return `Could not load ${contents ? 'playlist tracks' : 'playlists'} (Spotify returned ${status}).`;
 }
 
 function generateRandomString(length: number): string {
@@ -61,8 +112,25 @@ class SpotifyStore {
 	profile = $state<SpotifyProfile | null>(null);
 	isSearching = $state(false);
 	isLoadingPlaylists = $state(false);
+	isLoadingPlaylistTracks = $state(false);
+	playlistsError = $state<string | null>(null);
+	playlistTracksError = $state<string | null>(null);
+	private playlistTracksRequest = 0;
 	error = $state<string | null>(null);
 	private lastQuery = '';
+	playbackStatus = $state<'idle' | 'connecting' | 'ready' | 'premium-required' | 'unavailable'>(
+		'idle'
+	);
+	playbackMessage = $state<string | null>(null);
+	playingUri = $state<string | null>(null);
+	previewFallbackUri = $state<string | null>(null);
+	private requestedPlaybackUri: string | null = null;
+	isStartingPlayback = $state(false);
+	private playbackDeviceId: string | null = null;
+	private player: SpotifyPlayer | null = null;
+	private playerAttempt = 0;
+	private playerTimeout: number | undefined;
+	private playbackAuthorized = false;
 	private previewAudio: HTMLAudioElement | null = null;
 
 	get isConfigured(): boolean {
@@ -73,17 +141,19 @@ class SpotifyStore {
 		return Boolean(this.accessToken);
 	}
 
-	init() {
+	init(serverClientId: string) {
 		if (typeof window === 'undefined') return;
 		this.enabled = localStorage.getItem(ENABLED_KEY) === 'true';
 		const savedClientId = localStorage.getItem(CLIENT_ID_KEY);
-		if (savedClientId) this.clientId = savedClientId;
+		this.clientId = (serverClientId || savedClientId || ENV_CLIENT_ID).trim();
 		const savedToken = localStorage.getItem(TOKEN_KEY);
 		const savedExpiry = Number(localStorage.getItem(EXPIRY_KEY) ?? '0');
 		if (savedToken && Date.now() < savedExpiry) {
 			this.accessToken = savedToken;
+			this.setPlaybackScopes(localStorage.getItem(SCOPE_KEY) ?? '');
 		} else {
 			localStorage.removeItem(TOKEN_KEY);
+			localStorage.removeItem(SCOPE_KEY);
 			localStorage.removeItem(EXPIRY_KEY);
 		}
 	}
@@ -102,6 +172,7 @@ class SpotifyStore {
 	toggleEnabled() {
 		this.enabled = !this.enabled;
 		if (!this.enabled) {
+			this.disconnectPlayer();
 			this.stopPreview();
 		}
 		if (typeof window !== 'undefined') {
@@ -113,9 +184,29 @@ class SpotifyStore {
 		if (typeof window === 'undefined') return false;
 		const params = new URLSearchParams(window.location.search);
 		const code = params.get('code');
-		const verifier = localStorage.getItem(VERIFIER_KEY);
+		const denied = params.has('error');
+		if (!code && !denied) return false;
+
+		const verifier = sessionStorage.getItem(VERIFIER_KEY);
+		const expectedState = sessionStorage.getItem(STATE_KEY);
+		const matchesState = expectedState && params.get('state') === expectedState;
 		const activeClientId = this.clientId.trim();
-		if (!code || !verifier || !activeClientId) return false;
+		sessionStorage.removeItem(VERIFIER_KEY);
+		sessionStorage.removeItem(STATE_KEY);
+		params.delete('code');
+		params.delete('state');
+		params.delete('error');
+		const cleanUrl = `${window.location.pathname}${params.size ? `?${params}` : ''}`;
+		await goto(cleanUrl + window.location.hash, {
+			shallow: true,
+			replace: true,
+			state: page.state
+		});
+
+		if (!matchesState || denied || !code || !verifier || !activeClientId) {
+			this.error = 'Spotify authorization did not complete. Try connecting again.';
+			return false;
+		}
 
 		const redirectUri = `${window.location.origin}${window.location.pathname}`;
 		const body = new URLSearchParams({
@@ -135,14 +226,11 @@ class SpotifyStore {
 			if (!res.ok) throw new Error('Token exchange failed');
 			const data = await res.json();
 			this.accessToken = data.access_token;
+			this.setPlaybackScopes(data.scope ?? '');
+			localStorage.setItem(SCOPE_KEY, data.scope ?? '');
 			localStorage.setItem(TOKEN_KEY, data.access_token);
 			localStorage.setItem(EXPIRY_KEY, String(Date.now() + (data.expires_in ?? 3600) * 1000));
-			localStorage.removeItem(VERIFIER_KEY);
-
-			params.delete('code');
-			params.delete('state');
-			const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
-			window.history.replaceState({}, '', cleanUrl);
+			this.error = null;
 			return true;
 		} catch {
 			this.error = 'Spotify auth failed';
@@ -153,18 +241,31 @@ class SpotifyStore {
 	async login() {
 		const activeClientId = (this.clientId || page.data?.spotifyClientId || '').trim();
 		if (!activeClientId) {
-			this.error = 'SPOTIFY_CLIENT_ID not found on server';
+			this.error = 'Set SPOTIFY_CLIENT_ID to connect Spotify.';
 			return;
 		}
+		if (window.location.hostname === 'localhost') {
+			this.error = 'Open the app at 127.0.0.1 and register that redirect URI in Spotify.';
+			return;
+		}
+		this.error = null;
 		const verifier = generateRandomString(64);
-		localStorage.setItem(VERIFIER_KEY, verifier);
+		const state = generateRandomString(32);
+		sessionStorage.setItem(VERIFIER_KEY, verifier);
+		sessionStorage.setItem(STATE_KEY, state);
 		const challenge = base64urlencode(await sha256(verifier));
 		const redirectUri = `${window.location.origin}${window.location.pathname}`;
 
 		const params = new URLSearchParams({
 			response_type: 'code',
+			state,
 			client_id: activeClientId,
-			scope: 'playlist-read-private playlist-read-collaborative user-library-read',
+			scope: [
+				'playlist-read-private',
+				'playlist-read-collaborative',
+				'user-library-read',
+				...PLAYBACK_SCOPES
+			].join(' '),
 			redirect_uri: redirectUri,
 			code_challenge_method: 'S256',
 			code_challenge: challenge,
@@ -174,6 +275,8 @@ class SpotifyStore {
 	}
 
 	logout() {
+		this.disconnectPlayer();
+		this.playbackAuthorized = false;
 		this.stopPreview();
 		this.accessToken = null;
 		this.track = null;
@@ -181,9 +284,174 @@ class SpotifyStore {
 		this.playlistTracks = [];
 		this.searchResults = [];
 		this.profile = null;
+		this.playlistsError = null;
+		this.playlistTracksError = null;
+		this.playlistTracksRequest++;
+		this.isLoadingPlaylistTracks = false;
 		this.lastQuery = '';
 		localStorage.removeItem(TOKEN_KEY);
+		localStorage.removeItem(SCOPE_KEY);
 		localStorage.removeItem(EXPIRY_KEY);
+	}
+
+	private setPlaybackScopes(scope: string) {
+		const granted = scope.split(' ');
+		this.playbackAuthorized = PLAYBACK_SCOPES.every((permission) => granted.includes(permission));
+	}
+
+	private disconnectPlayer() {
+		this.playerAttempt++;
+		window.clearTimeout(this.playerTimeout);
+		const player = this.player;
+		this.player = null;
+		player?.disconnect();
+		this.playbackDeviceId = null;
+		this.playingUri = null;
+		this.previewFallbackUri = null;
+		this.requestedPlaybackUri = null;
+		this.isStartingPlayback = false;
+		this.playbackStatus = 'idle';
+		this.playbackMessage = null;
+	}
+
+	async preparePlayer() {
+		const token = this.accessToken;
+		if (!token || !this.enabled || this.playbackStatus !== 'idle') return;
+		if (!this.playbackAuthorized) {
+			this.playbackStatus = 'unavailable';
+			this.playbackMessage = 'Reconnect Spotify in Settings to grant browser playback access.';
+			return;
+		}
+
+		this.playbackStatus = 'connecting';
+		const attempt = ++this.playerAttempt;
+		const isCurrent = () => this.playerAttempt === attempt && this.accessToken === token;
+		const fail = (message: string, premiumRequired = false) => {
+			if (!isCurrent()) return;
+			this.disconnectPlayer();
+			this.playbackStatus = premiumRequired ? 'premium-required' : 'unavailable';
+			this.playbackMessage = message;
+		};
+
+		try {
+			const sdk = await loadSpotifyPlayer();
+			if (!isCurrent()) return;
+			const player = new sdk.Player({
+				name: 'RadioHorizonWeb',
+				getOAuthToken: (receive) => {
+					if (isCurrent()) receive(token);
+				}
+			});
+			this.player = player;
+			const unavailable = () =>
+				fail('Full Spotify playback is unavailable in this browser session.');
+			player.addListener('account_error', () => fail('Full songs require Spotify Premium.', true));
+			player.addListener('authentication_error', () =>
+				fail('Reconnect Spotify in Settings to restore browser playback.')
+			);
+			player.addListener('initialization_error', unavailable);
+			player.addListener('ready', ({ device_id }) => {
+				if (!isCurrent()) return;
+				window.clearTimeout(this.playerTimeout);
+				this.playbackDeviceId = device_id;
+				this.playbackStatus = 'ready';
+			});
+			player.addListener('not_ready', ({ device_id }) => {
+				if (!isCurrent() || this.playbackDeviceId !== device_id) return;
+				this.playbackDeviceId = null;
+				this.playingUri = null;
+				this.playbackStatus = 'connecting';
+				this.playerTimeout = window.setTimeout(unavailable, 10000);
+			});
+			player.addListener('player_state_changed', (state) => {
+				if (isCurrent())
+					this.playingUri = state && !state.paused ? state.track_window.current_track.uri : null;
+			});
+			player.addListener('playback_error', () => {
+				if (!isCurrent()) return;
+				this.previewFallbackUri = this.requestedPlaybackUri;
+				this.playbackMessage = 'Spotify could not play this song in the browser.';
+			});
+			player.addListener('autoplay_failed', () => {
+				if (isCurrent())
+					this.playbackMessage = 'The browser blocked Spotify playback. Press Play again.';
+			});
+			this.playerTimeout = window.setTimeout(unavailable, 10000);
+			await player.connect();
+		} catch {
+			fail('Full Spotify playback is unavailable in this browser session.');
+		}
+	}
+
+	async playTrack(item: SpotifyTrack) {
+		if (this.isStartingPlayback) return;
+		if (item.previewUrl && this.previewTrack?.previewUrl === item.previewUrl) {
+			this.stopPreview();
+			return;
+		}
+		const player = this.player;
+		const deviceId = this.playbackDeviceId;
+		const token = this.accessToken;
+		const uri = item.playbackUri;
+		if (
+			!player ||
+			!deviceId ||
+			!token ||
+			!uri ||
+			(uri === this.previewFallbackUri && uri !== this.playingUri)
+		) {
+			if (this.playingUri && player) {
+				try {
+					await player.pause();
+				} catch {
+					this.playbackMessage = 'Spotify playback could not be paused.';
+					return;
+				}
+				if (this.player !== player) return;
+			}
+			this.playPreview(item);
+			return;
+		}
+
+		this.isStartingPlayback = true;
+		this.playbackMessage = null;
+		this.stopPreview();
+		try {
+			if (this.playingUri === uri) {
+				await player.pause();
+				return;
+			}
+			this.requestedPlaybackUri = uri;
+			this.previewFallbackUri = null;
+			await player.activateElement();
+			if (this.player !== player) return;
+			const res = await fetch(
+				`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(deviceId)}`,
+				{
+					method: 'PUT',
+					headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+					body: JSON.stringify({ uris: [uri] })
+				}
+			);
+			if (res.status === 401 && this.player === player) {
+				this.disconnectPlayer();
+				this.playbackStatus = 'unavailable';
+				this.playbackMessage = 'Reconnect Spotify in Settings to restore browser playback.';
+				this.playPreview(item);
+				return;
+			}
+			if (!res.ok) throw new Error('Spotify playback request failed.');
+		} catch {
+			if (this.player === player) {
+				this.playbackMessage = 'Spotify could not play this song in the browser.';
+				if (uri !== this.playingUri) {
+					this.previewFallbackUri = uri;
+					if (item.previewUrl && !this.playingUri) this.playPreview(item);
+				}
+			}
+		} finally {
+			if (this.player === player) this.isStartingPlayback = false;
+		}
 	}
 
 	playPreview(item: SpotifyTrack) {
@@ -225,7 +493,7 @@ class SpotifyStore {
 				return;
 			}
 			if (!res.ok) {
-				this.error = `Playlists error (${res.status})`;
+				this.error = `Spotify profile error (${res.status})`;
 				return;
 			}
 			const data = await res.json();
@@ -240,61 +508,99 @@ class SpotifyStore {
 		}
 	}
 
-	async fetchPlaylists() {
-		if (!this.accessToken) return;
-		this.isLoadingPlaylists = true;
-		try {
-			const res = await fetch('https://api.spotify.com/v1/me/playlists?limit=20', {
-				headers: { Authorization: `Bearer ${this.accessToken}` }
-			});
+	private async fetchPlaylistPages<T>(
+		path: string,
+		token: string,
+		isCurrent: () => boolean,
+		contents = false
+	): Promise<T[] | null> {
+		let next: string | null = `https://api.spotify.com/v1/${path}`;
+		const items: T[] = [];
+		while (next && isCurrent()) {
+			if (new URL(next).origin !== 'https://api.spotify.com') {
+				throw new Error('Spotify returned an invalid pagination URL.');
+			}
+			const res = await fetch(next, { headers: { Authorization: `Bearer ${token}` } });
+			if (!isCurrent()) return null;
 			if (res.status === 401) {
 				this.logout();
-				return;
+				this.error = 'Your Spotify session expired. Reconnect in Settings.';
+				return null;
 			}
-			if (!res.ok) {
-				this.error = `Playlists error (${res.status})`;
-				return;
-			}
-			const data = await res.json();
-			this.playlists = (data?.items ?? []).map(
-				(p: { id: string; name: string; images?: { url: string }[]; tracks?: { total: number } }) => ({
-					id: p.id,
-					name: p.name,
-					imageUrl: p.images?.[0]?.url ?? null,
-					trackCount: p.tracks?.total ?? 0
-				})
+			if (!res.ok) throw new Error(playlistError(res.status, contents));
+			const data: { items: T[]; next: string | null } = await res.json();
+			items.push(...data.items);
+			next = data.next;
+		}
+		return isCurrent() ? items : null;
+	}
+
+	async fetchPlaylists() {
+		const token = this.accessToken;
+		if (!token || this.isLoadingPlaylists) return;
+		const isCurrent = () => this.accessToken === token;
+		this.isLoadingPlaylists = true;
+		this.playlistsError = null;
+		try {
+			const items = await this.fetchPlaylistPages<PlaylistData | null>(
+				'me/playlists?limit=50',
+				token,
+				isCurrent
 			);
+			if (!items || !isCurrent()) return;
+			this.playlists = items
+				.filter((item): item is PlaylistData => Boolean(item?.id))
+				.map((item) => ({
+					id: item.id,
+					name: item.name,
+					imageUrl: item.images?.[0]?.url ?? null,
+					trackCount: item.items?.total ?? item.tracks?.total ?? null
+				}));
+		} catch (error) {
+			if (isCurrent()) {
+				this.playlistsError =
+					error instanceof TypeError
+						? 'Could not reach Spotify. Try again.'
+						: error instanceof Error
+							? error.message
+							: 'Could not load playlists.';
+			}
 		} finally {
 			this.isLoadingPlaylists = false;
 		}
 	}
 
 	async fetchPlaylistTracks(playlistId: string) {
-		if (!this.accessToken) return;
-		this.isLoadingPlaylists = true;
+		const token = this.accessToken;
+		if (!token) return;
+		const request = ++this.playlistTracksRequest;
+		const isCurrent = () => this.accessToken === token && this.playlistTracksRequest === request;
+		this.isLoadingPlaylistTracks = true;
+		this.playlistTracks = [];
+		this.playlistTracksError = null;
 		try {
-			const res = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=30`, {
-				headers: { Authorization: `Bearer ${this.accessToken}` }
+			const entries = await this.fetchPlaylistPages<PlaylistEntry>(
+				`playlists/${encodeURIComponent(playlistId)}/items`,
+				token,
+				isCurrent,
+				true
+			);
+			if (!entries || !isCurrent()) return;
+			this.playlistTracks = entries.flatMap((entry) => {
+				const item = entry?.item ?? entry?.track;
+				return item ? [toTrack(item)] : [];
 			});
-			if (!res.ok) {
-				this.error = `Playlists error (${res.status})`;
-				return;
+		} catch (error) {
+			if (isCurrent()) {
+				this.playlistTracksError =
+					error instanceof TypeError
+						? 'Could not reach Spotify. Try again.'
+						: error instanceof Error
+							? error.message
+							: 'Could not load playlist tracks.';
 			}
-			const data = await res.json();
-			this.playlistTracks = (data?.items ?? [])
-				.map((entry: { track?: any }) => entry.track)
-				.filter(Boolean)
-				.map((item: any) => ({
-					id: item.id,
-					name: item.name,
-					artist: item.artists?.map((a: { name: string }) => a.name).join(', ') ?? '',
-					album: item.album?.name ?? '',
-					artworkUrl: item.album?.images?.[2]?.url ?? item.album?.images?.[0]?.url ?? null,
-					previewUrl: item.preview_url ?? null,
-					spotifyUrl: item.external_urls?.spotify ?? 'https://open.spotify.com'
-				}));
 		} finally {
-			this.isLoadingPlaylists = false;
+			if (isCurrent()) this.isLoadingPlaylistTracks = false;
 		}
 	}
 
@@ -307,7 +613,7 @@ class SpotifyStore {
 		this.isSearching = true;
 		try {
 			const res = await fetch(
-				`https://api.spotify.com/v1/search?q=${encodeURIComponent(trimmed)}&type=track&limit=12`,
+				`https://api.spotify.com/v1/search?q=${encodeURIComponent(trimmed)}&type=track&limit=10`,
 				{
 					headers: { Authorization: `Bearer ${this.accessToken}` }
 				}
@@ -317,19 +623,13 @@ class SpotifyStore {
 				return;
 			}
 			if (!res.ok) {
-				this.error = `Playlists error (${res.status})`;
+				this.error = `Spotify search error (${res.status})`;
 				return;
 			}
 			const data = await res.json();
-			this.searchResults = (data?.tracks?.items ?? []).map((item: any) => ({
-				id: item.id,
-				name: item.name,
-				artist: item.artists?.map((a: { name: string }) => a.name).join(', ') ?? '',
-				album: item.album?.name ?? '',
-				artworkUrl: item.album?.images?.[2]?.url ?? item.album?.images?.[0]?.url ?? null,
-				previewUrl: item.preview_url ?? null,
-				spotifyUrl: item.external_urls?.spotify ?? 'https://open.spotify.com'
-			}));
+			this.searchResults = (data?.tracks?.items ?? []).map(toTrack);
+		} catch {
+			this.error = 'Could not reach Spotify search.';
 		} finally {
 			this.isSearching = false;
 		}

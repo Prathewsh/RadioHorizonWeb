@@ -1,13 +1,7 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { ExternalLink, Music2 } from 'lucide-svelte';
 	import { radioStore } from '#lib/radio.svelte';
 	import { spotifyStore } from '#lib/spotify.svelte';
-
-	onMount(() => {
-		spotifyStore.init();
-		void spotifyStore.handleCallback();
-	});
 
 	$effect(() => {
 		const station = radioStore.currentStation;
@@ -36,7 +30,9 @@
 					class="h-11 w-11 shrink-0 rounded-xl object-cover shadow"
 				/>
 			{:else}
-				<div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/5 text-[#1DB954]">
+				<div
+					class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/5 text-[#1DB954]"
+				>
 					<Music2 class="h-5 w-5" />
 				</div>
 			{/if}
@@ -54,7 +50,9 @@
 				<ExternalLink class="h-3.5 w-3.5" />
 			</a>
 		{:else}
-			<div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1DB954]/15 text-[#1DB954]">
+			<div
+				class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1DB954]/15 text-[#1DB954]"
+			>
 				<Music2 class="h-5 w-5" />
 			</div>
 			<div class="min-w-0 flex-1">

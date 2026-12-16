@@ -1,15 +1,15 @@
 <script lang="ts">
 	import './layout.css';
+	import { onMount } from 'svelte';
 	import favicon from '#lib/assets/favicon.png';
 	import { spotifyStore } from '#lib/spotify.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
 
-	$effect(() => {
-		if (data.spotifyClientId) {
-			spotifyStore.setClientId(data.spotifyClientId);
-		}
+	onMount(() => {
+		spotifyStore.init(data.spotifyClientId);
+		void spotifyStore.handleCallback();
 	});
 </script>
 
