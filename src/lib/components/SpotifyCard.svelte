@@ -40,10 +40,11 @@
 				<p class="truncate text-xs font-semibold text-white">{track.name}</p>
 				<p class="truncate text-[11px] text-[#888888]">{track.artist}</p>
 			</div>
+
 			<a
 				href={track.spotifyUrl}
 				target="_blank"
-				rel="noopener noreferrer"
+				rel="external noopener noreferrer"
 				class="shrink-0 rounded-lg p-1.5 text-[#888888] transition hover:bg-white/10 hover:text-[#1DB954]"
 				title="Open in Spotify"
 			>

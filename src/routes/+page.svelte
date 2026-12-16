@@ -10,7 +10,6 @@
 	import BottomNavBar from '#lib/components/BottomNavBar.svelte';
 
 	onMount(() => {
-		void radioStore.fetchStations();
 		const sharedUuid = new URLSearchParams(window.location.search).get('station');
 		if (sharedUuid) {
 			void radioStore.playStationByUuid(sharedUuid);

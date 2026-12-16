@@ -34,11 +34,15 @@ async function identifyWithAudD(audioBytes: Uint8Array, apiToken: string): Promi
 	try {
 		const form = new FormData();
 		form.append('api_token', apiToken);
-		form.append('file', new Blob([audioBytes.buffer as ArrayBuffer], { type: 'audio/mpeg' }), 'clip.mp3');
+		form.append(
+			'file',
+			new Blob([audioBytes.buffer as ArrayBuffer], { type: 'audio/mpeg' }),
+			'clip.mp3'
+		);
 
 		const res = await fetch('https://api.audd.io/', { method: 'POST', body: form });
 		if (!res.ok) return null;
-		const data = await res.json();
+		const data = (await res.json()) as { result?: { artist?: string; title?: string } | null };
 		const result = data?.result;
 		if (result?.artist && result?.title) {
 			return `${result.artist} - ${result.title}`;

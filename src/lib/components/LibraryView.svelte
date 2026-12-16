@@ -87,7 +87,7 @@
 	{@const fullTrack =
 		spotifyStore.playbackStatus === 'ready' &&
 		!!item.playbackUri &&
-		item.playbackUri !== spotifyStore.previewFallbackUri}
+		(!item.previewUrl || item.playbackUri !== spotifyStore.previewFallbackUri)}
 	{@const previewPlaying =
 		!!item.previewUrl && spotifyStore.previewTrack?.previewUrl === item.previewUrl}
 	{@const trackPlaying = !!item.playbackUri && spotifyStore.playingUri === item.playbackUri}
@@ -207,10 +207,19 @@
 		<div class="mt-6 space-y-6">
 			{#if spotifyStore.playbackMessage}
 				<p class="text-xs text-[#aaa]" role="status">
-					{spotifyStore.playbackMessage} Preview and Spotify links are available where supported.
+					{spotifyStore.playbackMessage}
 				</p>
 			{:else if spotifyStore.playbackStatus === 'connecting'}
 				<p class="text-xs text-[#aaa]" role="status">Connecting Spotify player…</p>
+			{/if}
+			{#if spotifyStore.playbackStatus === 'unavailable'}
+				<button
+					type="button"
+					class="text-xs text-[#1DB954] hover:underline"
+					onclick={() => spotifyStore.login()}
+				>
+					Reconnect Spotify
+				</button>
 			{/if}
 			<form
 				onsubmit={(e) => {
@@ -226,7 +235,7 @@
 					<input
 						type="text"
 						value={spotifyQuery}
-						oninput={(e) => handleSpotifyInput((e.currentTarget as HTMLInputElement).value)}
+						oninput={(e) => handleSpotifyInput(e.currentTarget.value)}
 						placeholder="Search Spotify songs…"
 						class="w-full rounded-xl border border-white/10 bg-[#141419] py-2.5 pr-4 pl-10 text-sm text-white placeholder-[#666666] focus:border-[#1DB954] focus:outline-none"
 					/>
@@ -258,10 +267,11 @@
 								</div>
 
 								{@render spotifyPlayButton(item)}
+
 								<a
 									href={item.spotifyUrl}
 									target="_blank"
-									rel="noopener noreferrer"
+									rel="external noopener noreferrer"
 									class="rounded-lg p-1.5 text-[#888888] hover:bg-white/10 hover:text-white"
 									title="Open in Spotify"
 								>
@@ -291,7 +301,7 @@
 						<a
 							href={`https://open.spotify.com/playlist/${selectedPlaylist.id}`}
 							target="_blank"
-							rel="noopener noreferrer"
+							rel="external noopener noreferrer"
 							class="text-xs text-[#1DB954] hover:underline"
 						>
 							Open playlist in Spotify
@@ -308,7 +318,7 @@
 						<p class="text-xs text-[#888888]">This playlist has no available tracks.</p>
 					{/if}
 					<div class="divide-y divide-white/[0.06] rounded-2xl bg-[#141419]">
-						{#each spotifyStore.playlistTracks as item}
+						{#each spotifyStore.playlistTracks as item, index (index)}
 							<div class="flex items-center gap-3 px-4 py-3">
 								{#if item.artworkUrl}
 									<img
@@ -323,10 +333,11 @@
 								</div>
 
 								{@render spotifyPlayButton(item)}
+
 								<a
 									href={item.spotifyUrl}
 									target="_blank"
-									rel="noopener noreferrer"
+									rel="external noopener noreferrer"
 									class="rounded-lg p-1.5 text-[#888888] hover:bg-white/10 hover:text-white"
 									title="Open in Spotify"
 								>
@@ -456,10 +467,11 @@
 						<p class="text-xs text-[#888888]">{profile.followers.toLocaleString()} followers</p>
 					</div>
 				</div>
+
 				<a
 					href={profile.profileUrl}
 					target="_blank"
-					rel="noopener noreferrer"
+					rel="external noopener noreferrer"
 					class="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#1E1E24] px-3.5 py-2 text-xs font-semibold text-white transition hover:border-[#1DB954]/50 hover:text-[#1DB954]"
 				>
 					Open

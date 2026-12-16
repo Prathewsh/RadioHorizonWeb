@@ -11,13 +11,17 @@
 		matchesCountry,
 		radioStore
 	} from '#lib/radio.svelte';
+	import earthImage from '#lib/assets/earth-blue-marble.jpg';
+	import earthBump from '#lib/assets/earth-topology.png';
 	import type { RadioStation } from '#lib/types';
 
 	let globeContainer: HTMLDivElement | undefined = $state();
 	let starsCanvas: HTMLCanvasElement | undefined = $state();
 	let spectrumCanvas: HTMLCanvasElement | undefined = $state();
 	const atmosphereAltitude = 0.18;
-	let globeInstance: (GlobeInstance & { _destructor?: () => void }) | null = null;
+	let globeInstance = $state.raw<(GlobeInstance & { _destructor?: () => void }) | null>(null);
+	let globeAttempt = $state(0);
+	let globeError = $state<string | null>(null);
 
 	let preferredCountry = $derived(radioStore.settings.preferredCountries[0]);
 	let preferredLanguages = $derived(radioStore.settings.preferredLanguages);
@@ -219,6 +223,15 @@
 	});
 
 	onMount(() => {
+		if (
+			!radioStore.isLoadingStations &&
+			(!radioStore.stations.length || radioStore.stationsError)
+		) {
+			void radioStore.fetchStations();
+		}
+	});
+
+	onMount(() => {
 		const canvas = starsCanvas;
 		if (!canvas) return;
 		const ctx = canvas.getContext('2d');
@@ -311,27 +324,43 @@
 		};
 	});
 
-	onMount(() => {
+	$effect(() => {
+		const container = globeContainer;
+		if (!container) return;
+		// Track retries independently of the renderer instance.
+		void globeAttempt;
+		return startGlobe(container);
+	});
+
+	function startGlobe(container: HTMLDivElement) {
+		globeError = null;
 		let resizeObserver: ResizeObserver | null = null;
 		let destroyed = false;
+		let instance: (GlobeInstance & { _destructor?: () => void }) | null = null;
+		let canvas: HTMLCanvasElement | null = null;
+		const onContextLost = (event: Event) => {
+			event.preventDefault();
+			globeError = 'The globe lost its graphics connection.';
+		};
+		const onContextRestored = () => globeAttempt++;
 		let onMouseEnter: (() => void) | null = null;
 		let onMouseLeave: (() => void) | null = null;
 
 		void (async () => {
-			if (!globeContainer) return;
 			const GlobeModule = await import('globe.gl');
-			if (destroyed || !globeContainer) return;
+			if (destroyed) return;
 
 			const Globe = GlobeModule.default;
-			const width = globeContainer.clientWidth || 380;
-			const height = globeContainer.clientHeight || 420;
+			const width = container.clientWidth || 380;
+			const height = container.clientHeight || 420;
 
-			globeInstance = new Globe(globeContainer)
+			instance = new Globe(container, { waitForGlobeReady: false });
+			instance
 				.width(width)
 				.height(height)
 				.backgroundColor('rgba(0,0,0,0)')
-				.globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
-				.bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
+				.globeImageUrl(earthImage)
+				.bumpImageUrl(earthBump)
 				.showAtmosphere(Boolean(radioStore.settings.globeGlow))
 				.atmosphereColor('#00FF7F')
 				.atmosphereAltitude(atmosphereAltitude)
@@ -379,7 +408,7 @@
 					radioStore.playStation((arc as ConstellationArc).target);
 				});
 
-			const controls = globeInstance.controls();
+			const controls = instance.controls();
 			if (controls) {
 				controls.autoRotate = true;
 				controls.autoRotateSpeed = 0.2;
@@ -392,10 +421,10 @@
 			onMouseLeave = () => {
 				if (controls) controls.autoRotate = true;
 			};
-			globeContainer.addEventListener('mouseenter', onMouseEnter);
-			globeContainer.addEventListener('mouseleave', onMouseLeave);
+			container.addEventListener('mouseenter', onMouseEnter);
+			container.addEventListener('mouseleave', onMouseLeave);
 
-			const camera = globeInstance.camera() as PerspectiveCamera;
+			const camera = instance.camera() as PerspectiveCamera;
 			const desktopLayout = window.matchMedia('(min-width: 64rem)');
 			const positionGlobe = (canvasWidth: number, canvasHeight: number) => {
 				const offset = desktopLayout.matches ? Math.round(canvasWidth * 0.06) : 0;
@@ -408,32 +437,38 @@
 			// Altitude is measured from the surface in globe radii.
 			const altitude = (1 + atmosphereAltitude) / Math.sin(limitingHalfFov) - 1;
 			const { lat, lng } = COUNTRY_LOCATIONS[preferredCountry] ?? COUNTRY_LOCATIONS.India;
-			globeInstance.pointOfView({ lat, lng, altitude });
+			instance.pointOfView({ lat, lng, altitude });
 
-			if (radioStore.stations.length > 0) {
-				globeInstance.pointsData(radioStore.stations);
-			}
-
+			canvas = instance.renderer().domElement;
+			canvas.addEventListener('webglcontextlost', onContextLost);
+			canvas.addEventListener('webglcontextrestored', onContextRestored);
 			resizeObserver = new ResizeObserver(() => {
-				if (!globeInstance || !globeContainer) return;
-				const { clientWidth, clientHeight } = globeContainer;
+				if (!instance || destroyed) return;
+				const { clientWidth, clientHeight } = container;
 				if (!clientWidth || !clientHeight) return;
-				globeInstance.width(clientWidth).height(clientHeight);
+				instance.width(clientWidth).height(clientHeight);
 				positionGlobe(clientWidth, clientHeight);
 			});
-			resizeObserver.observe(globeContainer);
-		})();
+			resizeObserver.observe(container);
+			globeInstance = instance;
+		})().catch(() => {
+			if (!destroyed) globeError = 'The globe could not start.';
+		});
 
 		return () => {
 			destroyed = true;
 			resizeObserver?.disconnect();
-			if (onMouseEnter) globeContainer?.removeEventListener('mouseenter', onMouseEnter);
-			if (onMouseLeave) globeContainer?.removeEventListener('mouseleave', onMouseLeave);
-			if (globeInstance && typeof globeInstance._destructor === 'function') {
-				globeInstance._destructor();
-			}
+			if (onMouseEnter) container.removeEventListener('mouseenter', onMouseEnter);
+			if (onMouseLeave) container.removeEventListener('mouseleave', onMouseLeave);
+			canvas?.removeEventListener('webglcontextlost', onContextLost);
+			canvas?.removeEventListener('webglcontextrestored', onContextRestored);
+			const renderer = instance?.renderer();
+			instance?._destructor?.();
+			renderer?.forceContextLoss();
+			if (globeInstance === instance) globeInstance = null;
+			container.replaceChildren();
 		};
-	});
+	}
 
 	$effect(() => {
 		const glow = Boolean(radioStore.settings.globeGlow);
@@ -466,6 +501,25 @@
 		bind:this={globeContainer}
 		class="fixed inset-0 z-0 cursor-grab active:cursor-grabbing [&>div]:absolute [&>div]:inset-0"
 	></div>
+
+	{#if globeError || radioStore.stationsError}
+		<div
+			class="fixed top-36 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-[#141419] px-4 py-3 text-sm text-white"
+			role="status"
+		>
+			<span>{globeError ?? radioStore.stationsError}</span>
+			<button
+				type="button"
+				class="shrink-0 cursor-pointer font-semibold text-[#00FF7F] hover:underline"
+				onclick={() => {
+					if (globeError) globeAttempt++;
+					if (radioStore.stationsError) void radioStore.fetchStations();
+				}}
+			>
+				Try again
+			</button>
+		</div>
+	{/if}
 
 	<!-- Top Header -->
 	<header

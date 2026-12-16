@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { ArrowLeft } from 'lucide-svelte';
 </script>
 
@@ -12,7 +13,7 @@
 >
 	<header class="flex items-center gap-4">
 		<a
-			href="/"
+			href={resolve('/')}
 			class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1E1E24] text-white transition-colors hover:bg-[#2A2A32]"
 			aria-label="Back to Home"
 		>
@@ -59,7 +60,9 @@
 				</li>
 				<li>We do not sell, share, or store your Spotify account data on any server.</li>
 				<li>
-					You can disconnect your Spotify account at any time in <strong>Settings → Spotify</strong>.
+					You can disconnect your Spotify account at any time in <strong>
+						Settings → Spotify
+					</strong>.
 				</li>
 			</ul>
 		</section>

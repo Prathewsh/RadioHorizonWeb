@@ -75,7 +75,7 @@ export function appendUniqueStations(
 /* eslint-enable svelte/prefer-svelte-reactivity */
 
 const DEFAULT_SETTINGS: AppSettings = {
-	globeMode: 'high_fidelity',
+	globeMode: 'performance',
 	globeGlow: false,
 	preferredLanguages: [],
 	preferredCountries: [],
@@ -335,6 +335,7 @@ class RadioStore {
 						}
 						if (limit !== null || page.length < pageSize) break;
 					}
+					if (!mapped.size) continue;
 					this.stations = [...mapped.values()];
 					return;
 				} catch {

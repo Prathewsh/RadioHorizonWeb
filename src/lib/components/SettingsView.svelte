@@ -113,7 +113,8 @@
 						Enable Spotify Features
 					</p>
 					<p id="spotify-features-description" class="mt-0.5 text-xs text-[#666666]">
-						Sign in to browse playlists, search songs, and play music. Full songs require Spotify Premium.
+						Sign in to browse playlists, search songs, and play music. Full songs require Spotify
+						Premium.
 					</p>
 				</div>
 				<span
