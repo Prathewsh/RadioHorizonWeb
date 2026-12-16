@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import {
 		Heart,
 		Radio,
@@ -19,22 +19,38 @@
 	let spotifyQuery = $state('');
 	let selectedPlaylist = $state<SpotifyPlaylist | null>(null);
 	let searchDebounce: ReturnType<typeof setTimeout> | null = null;
+	let spotifySearch: AbortController | undefined;
+
+	function cancelSpotifySearch() {
+		if (searchDebounce) clearTimeout(searchDebounce);
+		searchDebounce = null;
+		spotifySearch?.abort();
+	}
+
+	onDestroy(cancelSpotifySearch);
+
+	function runSpotifySearch(value: string) {
+		cancelSpotifySearch();
+		spotifySearch = new AbortController();
+		void spotifyStore.searchTracks(value, spotifySearch.signal);
+	}
 
 	$effect(() => {
 		if (activeSubTab === 'spotify' && spotifyStore.enabled && spotifyStore.isConnected) {
 			untrack(() => void spotifyStore.preparePlayer());
+			return cancelSpotifySearch;
 		}
 	});
 
 	function handleSpotifyInput(value: string) {
 		spotifyQuery = value;
-		if (searchDebounce) clearTimeout(searchDebounce);
+		cancelSpotifySearch();
 		if (!value.trim()) {
 			spotifyStore.searchResults = [];
 			return;
 		}
 		searchDebounce = setTimeout(() => {
-			void spotifyStore.searchTracks(value);
+			runSpotifySearch(value);
 		}, 350);
 	}
 
@@ -83,7 +99,23 @@
 	);
 </script>
 
-{#snippet spotifyPlayButton(item: SpotifyTrack)}
+{#snippet spotifyTrackDetails(item: SpotifyTrack)}
+	{#if item.artworkUrl}
+		<img
+			src={item.artworkUrl}
+			loading="lazy"
+			decoding="async"
+			alt=""
+			class="h-10 w-10 shrink-0 rounded-lg object-cover"
+		/>
+	{/if}
+	<span class="min-w-0 flex-1">
+		<span class="block truncate text-sm font-semibold text-white">{item.name}</span>
+		<span class="block truncate text-xs text-[#888888]">{item.artist}</span>
+	</span>
+{/snippet}
+
+{#snippet spotifyTrackRow(item: SpotifyTrack)}
 	{@const fullTrack =
 		spotifyStore.playbackStatus === 'ready' &&
 		!!item.playbackUri &&
@@ -99,20 +131,51 @@
 				? 'Play song'
 				: 'Play preview'}
 	{#if fullTrack || item.previewUrl || trackPlaying}
-		<button
-			type="button"
-			disabled={spotifyStore.isStartingPlayback}
-			onclick={() => spotifyStore.playTrack(item)}
-			class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1DB954] text-black transition hover:bg-[#1ed760] disabled:opacity-60"
-			title={label}
-			aria-label={`${label}: ${item.name}`}
+		<div class="flex items-center gap-2 pr-4">
+			<button
+				type="button"
+				disabled={spotifyStore.isStartingPlayback}
+				onclick={() => spotifyStore.playTrack(item)}
+				class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.04] disabled:opacity-60"
+				aria-label={`${label}: ${item.name}`}
+			>
+				{@render spotifyTrackDetails(item)}
+				<span
+					class="flex shrink-0 items-center gap-1.5 rounded-full bg-[#1DB954] px-3 py-1.5 text-xs font-semibold text-black"
+				>
+					{#if previewPlaying || trackPlaying}
+						<Square class="h-3 w-3 fill-current" />
+					{:else}
+						<Play class="h-3 w-3 fill-current" />
+					{/if}
+					{label}
+				</span>
+			</button>
+			<a
+				href={item.spotifyUrl}
+				target="_blank"
+				rel="external noopener noreferrer"
+				class="rounded-lg p-1.5 text-[#888888] hover:bg-white/10 hover:text-white"
+				aria-label={`Open ${item.name} in Spotify`}
+				title="Open in Spotify"
+			>
+				<ExternalLink class="h-4 w-4" />
+			</a>
+		</div>
+	{:else}
+		<a
+			href={item.spotifyUrl}
+			target="_blank"
+			rel="external noopener noreferrer"
+			class="flex items-center gap-3 px-4 py-3 transition hover:bg-white/[0.04]"
+			aria-label={`Open ${item.name} in Spotify`}
 		>
-			{#if previewPlaying || trackPlaying}
-				<Square class="h-3.5 w-3.5 fill-current" />
-			{:else}
-				<Play class="h-3.5 w-3.5 fill-current" />
-			{/if}
-		</button>
+			{@render spotifyTrackDetails(item)}
+			<span class="flex shrink-0 items-center gap-1.5 text-xs text-[#aaa]">
+				<ExternalLink class="h-3.5 w-3.5" />
+				<span class="hidden sm:inline">Open in Spotify</span>
+			</span>
+		</a>
 	{/if}
 {/snippet}
 
@@ -215,16 +278,16 @@
 			{#if spotifyStore.playbackStatus === 'unavailable'}
 				<button
 					type="button"
-					class="text-xs text-[#1DB954] hover:underline"
+					class="cursor-pointer rounded-xl bg-[#1DB954] px-4 py-2 text-xs font-semibold text-black hover:bg-[#1ed760]"
 					onclick={() => spotifyStore.login()}
 				>
-					Reconnect Spotify
+					Reconnect Spotify for playback
 				</button>
 			{/if}
 			<form
 				onsubmit={(e) => {
 					e.preventDefault();
-					void spotifyStore.searchTracks(spotifyQuery);
+					runSpotifySearch(spotifyQuery);
 				}}
 				class="flex gap-2"
 			>
@@ -253,31 +316,7 @@
 					<h2 class="text-xs font-bold tracking-wider text-[#1DB954] uppercase">Search Results</h2>
 					<div class="divide-y divide-white/[0.06] rounded-2xl bg-[#141419]">
 						{#each spotifyStore.searchResults as item (item.id)}
-							<div class="flex items-center gap-3 px-4 py-3">
-								{#if item.artworkUrl}
-									<img
-										src={item.artworkUrl}
-										alt={item.album}
-										class="h-10 w-10 rounded-lg object-cover"
-									/>
-								{/if}
-								<div class="min-w-0 flex-1">
-									<p class="truncate text-sm font-semibold text-white">{item.name}</p>
-									<p class="truncate text-xs text-[#888888]">{item.artist}</p>
-								</div>
-
-								{@render spotifyPlayButton(item)}
-
-								<a
-									href={item.spotifyUrl}
-									target="_blank"
-									rel="external noopener noreferrer"
-									class="rounded-lg p-1.5 text-[#888888] hover:bg-white/10 hover:text-white"
-									title="Open in Spotify"
-								>
-									<ExternalLink class="h-4 w-4" />
-								</a>
-							</div>
+							{@render spotifyTrackRow(item)}
 						{/each}
 					</div>
 				</div>
@@ -319,31 +358,7 @@
 					{/if}
 					<div class="divide-y divide-white/[0.06] rounded-2xl bg-[#141419]">
 						{#each spotifyStore.playlistTracks as item, index (index)}
-							<div class="flex items-center gap-3 px-4 py-3">
-								{#if item.artworkUrl}
-									<img
-										src={item.artworkUrl}
-										alt={item.album}
-										class="h-10 w-10 rounded-lg object-cover"
-									/>
-								{/if}
-								<div class="min-w-0 flex-1">
-									<p class="truncate text-sm font-semibold text-white">{item.name}</p>
-									<p class="truncate text-xs text-[#888888]">{item.artist}</p>
-								</div>
-
-								{@render spotifyPlayButton(item)}
-
-								<a
-									href={item.spotifyUrl}
-									target="_blank"
-									rel="external noopener noreferrer"
-									class="rounded-lg p-1.5 text-[#888888] hover:bg-white/10 hover:text-white"
-									title="Open in Spotify"
-								>
-									<ExternalLink class="h-4 w-4" />
-								</a>
-							</div>
+							{@render spotifyTrackRow(item)}
 						{/each}
 					</div>
 				</div>
@@ -377,6 +392,8 @@
 									{#if pl.imageUrl}
 										<img
 											src={pl.imageUrl}
+											loading="lazy"
+											decoding="async"
 											alt={pl.name}
 											class="h-12 w-12 shrink-0 rounded-xl object-cover"
 										/>

@@ -15,7 +15,6 @@
 		Circle,
 		Square
 	} from 'lucide-svelte';
-	import QRCode from 'qrcode';
 	import { radioStore } from '#lib/radio.svelte';
 	import type { EqPreset } from '#lib/types';
 
@@ -24,6 +23,8 @@
 	let copied = $state(false);
 	let copyTimeout: ReturnType<typeof setTimeout> | null = null;
 	let qrCanvas: HTMLCanvasElement | undefined = $state();
+	let qrReady = $state(false);
+	let qrError = $state(false);
 
 	const eqOptions: { id: EqPreset; label: string }[] = [
 		{ id: 'flat', label: 'Flat' },
@@ -37,10 +38,16 @@
 
 	$effect(() => {
 		const station = radioStore.currentStation;
-		if (!showShareModal || !qrCanvas || !station) return;
+		const canvas = qrCanvas;
+		if (!showShareModal || !canvas || !station) return;
+		let cancelled = false;
+		qrReady = false;
+		qrError = false;
 		const url = getShareUrl(station.stationuuid);
 
 		void (async () => {
+			const { default: QRCode } = await import('qrcode');
+			if (cancelled) return;
 			const qrSize = 200;
 			const offscreen = document.createElement('canvas');
 			await QRCode.toCanvas(offscreen, url, {
@@ -52,16 +59,17 @@
 				}
 			});
 
-			const ctx = qrCanvas.getContext('2d');
-			if (!ctx) return;
+			if (cancelled) return;
+			const ctx = canvas.getContext('2d');
+			if (!ctx) throw new Error('Canvas unavailable');
 
 			const w = 260;
 			const h = 330;
 			const dpr = window.devicePixelRatio || 1;
-			qrCanvas.width = w * dpr;
-			qrCanvas.height = h * dpr;
-			qrCanvas.style.width = `${w}px`;
-			qrCanvas.style.height = `${h}px`;
+			canvas.width = w * dpr;
+			canvas.height = h * dpr;
+			canvas.style.width = `${w}px`;
+			canvas.style.height = `${h}px`;
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
 			// Deep space gradient card background
@@ -110,7 +118,14 @@
 			ctx.fillStyle = '#A78BFA';
 			ctx.font = '600 10px Figtree, sans-serif';
 			ctx.fillText('SCAN TO TUNE IN LIVE', w / 2, 304);
-		})();
+			qrReady = true;
+		})().catch(() => {
+			if (!cancelled) qrError = true;
+		});
+
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	async function copyShareLink(stationuuid: string) {
@@ -127,7 +142,7 @@
 	}
 
 	function downloadQr(name: string) {
-		if (!qrCanvas) return;
+		if (!qrCanvas || !qrReady) return;
 		const link = document.createElement('a');
 		const slug =
 			name
@@ -369,7 +384,14 @@
 				</div>
 
 				<div class="mt-4 flex justify-center">
-					<canvas bind:this={qrCanvas} class="rounded-2xl shadow-lg"></canvas>
+					<canvas bind:this={qrCanvas} class="rounded-2xl shadow-lg" hidden={!qrReady}></canvas>
+					{#if qrError}
+						<p class="text-sm text-[#aaa]" role="status">
+							Could not generate the QR code. You can still copy the link.
+						</p>
+					{:else if !qrReady}
+						<p class="text-sm text-[#aaa]" role="status">Generating QR code…</p>
+					{/if}
 				</div>
 
 				<div class="mt-4 grid grid-cols-2 gap-2">
@@ -389,6 +411,7 @@
 
 					<button
 						type="button"
+						disabled={!qrReady}
 						onclick={() => downloadQr(station.name)}
 						class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#1E1E24] px-3 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#2A2A32]"
 					>

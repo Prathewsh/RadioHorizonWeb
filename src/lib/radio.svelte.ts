@@ -170,10 +170,10 @@ function saveToStorage<T>(key: string, value: T): void {
 
 class RadioStore {
 	activeTab = $state<ActiveTab>('home');
-	stations = $state<RadioStation[]>([]);
+	stations = $state.raw<RadioStation[]>([]);
 	isLoadingStations = $state<boolean>(false);
 	stationsError = $state<string | null>(null);
-	directoryStations = $state<RadioStation[]>([]);
+	directoryStations = $state.raw<RadioStation[]>([]);
 	isLoadingDirectory = $state(false);
 	directoryError = $state<string | null>(null);
 	directoryHasMore = $state(true);

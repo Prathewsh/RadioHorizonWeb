@@ -7,13 +7,20 @@
 		const station = radioStore.currentStation;
 		if (!station || !spotifyStore.enabled || !spotifyStore.isConnected) return;
 
+		const request = new AbortController();
 		void (async () => {
 			const streamUrl = station.url_resolved || station.url;
-			const icyTitle = streamUrl ? await spotifyStore.fetchIcyTitle(streamUrl) : null;
+			const icyTitle = streamUrl
+				? await spotifyStore.fetchIcyTitle(streamUrl, request.signal)
+				: null;
 			const fallbackQuery =
 				station.name.replace(/\b(fm|am|hd|radio|live|online)\b/gi, '').trim() || station.name;
-			await spotifyStore.searchTrack(icyTitle || fallbackQuery);
+			await spotifyStore.searchTrack(icyTitle || fallbackQuery, request.signal);
 		})();
+		return () => {
+			request.abort();
+			spotifyStore.isSearching = false;
+		};
 	});
 </script>
 

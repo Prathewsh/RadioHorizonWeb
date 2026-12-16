@@ -11,8 +11,8 @@
 		matchesCountry,
 		radioStore
 	} from '#lib/radio.svelte';
-	import earthImage from '#lib/assets/earth-blue-marble.jpg';
-	import earthBump from '#lib/assets/earth-topology.png';
+	import earthImage from '#lib/assets/earth-blue-marble.webp';
+	import earthBump from '#lib/assets/earth-topology.webp';
 	import type { RadioStation } from '#lib/types';
 
 	let globeContainer: HTMLDivElement | undefined = $state();
@@ -368,10 +368,6 @@
 				.pointLng((d: object) => (d as RadioStation).geo_long ?? 0)
 				.pointColor(() => '#00FF7F')
 				.pointAltitude(() => 0.002)
-				.pointRadius((d: object) => {
-					const st = d as RadioStation;
-					return radioStore.currentStation?.stationuuid === st.stationuuid ? 0.24 : 0.16;
-				})
 				.ringLat((d: object) => (d as RadioStation).geo_lat ?? 0)
 				.ringLng((d: object) => (d as RadioStation).geo_long ?? 0)
 				.ringColor(() => (t: number) => `rgba(0, 255, 127, ${1 - t})`)
@@ -478,16 +474,25 @@
 	});
 
 	$effect(() => {
-		const stations = radioStore.stations;
-		const arcs = constellationArcs;
+		globeInstance?.pointsData(radioStore.stations);
+	});
+
+	$effect(() => {
+		const activeStationId = radioStore.currentStation?.stationuuid;
+		globeInstance?.pointRadius((point: object) =>
+			(point as RadioStation).stationuuid === activeStationId ? 0.24 : 0.16
+		);
+	});
+
+	$effect(() => {
+		globeInstance?.arcsData(constellationArcs);
+	});
+
+	$effect(() => {
 		const current = radioStore.currentStation;
 		const activeRings =
 			current && current.geo_lat != null && current.geo_long != null ? [current] : [];
-		if (globeInstance) {
-			globeInstance.pointsData(stations);
-			globeInstance.arcsData(arcs);
-			globeInstance.ringsData(activeRings);
-		}
+		globeInstance?.ringsData(activeRings);
 	});
 </script>
 

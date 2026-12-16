@@ -338,7 +338,8 @@ class SpotifyStore {
 		if (!token || !this.enabled || this.playbackStatus !== 'idle') return;
 		if (!this.playbackAuthorized) {
 			this.playbackStatus = 'unavailable';
-			this.playbackMessage = 'Reconnect Spotify in Settings to grant browser playback access.';
+			this.playbackMessage =
+				'Spotify is connected for search and playlists. Reconnect to allow playback in this browser.';
 			return;
 		}
 
@@ -662,20 +663,23 @@ class SpotifyStore {
 		}
 	}
 
-	async searchTracks(query: string) {
+	async searchTracks(query: string, signal: AbortSignal) {
 		const trimmed = query.trim();
-		if (!trimmed || !this.accessToken) {
+		const token = this.accessToken;
+		if (!trimmed || !token) {
 			this.searchResults = [];
 			return;
 		}
-		this.isSearching = true;
+		const isCurrent = () => !signal.aborted && this.accessToken === token;
 		try {
 			const res = await fetch(
 				`https://api.spotify.com/v1/search?q=${encodeURIComponent(trimmed)}&type=track&limit=10`,
 				{
-					headers: { Authorization: `Bearer ${this.accessToken}` }
+					headers: { Authorization: `Bearer ${token}` },
+					signal
 				}
 			);
+			if (!isCurrent()) return;
 			if (res.status === 401) {
 				this.logout();
 				return;
@@ -685,17 +689,15 @@ class SpotifyStore {
 				return;
 			}
 			const data = (await res.json()) as { tracks?: { items?: TrackData[] } };
-			this.searchResults = (data?.tracks?.items ?? []).map(toTrack);
+			if (isCurrent()) this.searchResults = (data?.tracks?.items ?? []).map(toTrack);
 		} catch {
-			this.error = 'Could not reach Spotify search.';
-		} finally {
-			this.isSearching = false;
+			if (isCurrent()) this.error = 'Could not reach Spotify search.';
 		}
 	}
 
-	async fetchIcyTitle(streamUrl: string): Promise<string | null> {
+	async fetchIcyTitle(streamUrl: string, signal: AbortSignal): Promise<string | null> {
 		try {
-			const res = await fetch(`/api/icy?url=${encodeURIComponent(streamUrl)}`);
+			const res = await fetch(`/api/icy?url=${encodeURIComponent(streamUrl)}`, { signal });
 			if (!res.ok) return null;
 			const data = (await res.json()) as { title?: string | null };
 			return data?.title ?? null;
@@ -704,10 +706,11 @@ class SpotifyStore {
 		}
 	}
 
-	async searchTrack(query: string) {
+	async searchTrack(query: string, signal: AbortSignal) {
 		const trimmed = query.trim();
-		if (!trimmed || !this.accessToken || trimmed === this.lastQuery) return;
-		this.lastQuery = trimmed;
+		const token = this.accessToken;
+		if (!trimmed || !token || trimmed === this.lastQuery || signal.aborted) return;
+		const isCurrent = () => !signal.aborted && this.accessToken === token;
 		this.isSearching = true;
 		this.error = null;
 
@@ -715,15 +718,19 @@ class SpotifyStore {
 			const res = await fetch(
 				`https://api.spotify.com/v1/search?q=${encodeURIComponent(trimmed)}&type=track&limit=1`,
 				{
-					headers: { Authorization: `Bearer ${this.accessToken}` }
+					headers: { Authorization: `Bearer ${token}` },
+					signal
 				}
 			);
+			if (!isCurrent()) return;
 			if (res.status === 401) {
 				this.logout();
 				return;
 			}
 			if (!res.ok) throw new Error('Search failed');
 			const data = (await res.json()) as { tracks?: { items?: TrackData[] } };
+			if (!isCurrent()) return;
+			this.lastQuery = trimmed;
 			const item = data?.tracks?.items?.[0];
 			if (item) {
 				this.track = {
@@ -737,9 +744,9 @@ class SpotifyStore {
 				this.track = null;
 			}
 		} catch {
-			this.error = 'Lookup failed';
+			if (isCurrent()) this.error = 'Lookup failed';
 		} finally {
-			this.isSearching = false;
+			if (isCurrent()) this.isSearching = false;
 		}
 	}
 }

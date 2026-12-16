@@ -28,6 +28,14 @@
 - **MP3 Recording.** Record the current live stream from the mini-player. The timer shows how long you’ve been recording, and stopping the recording downloads the clip as an MP3. Pausing playback, stopping the stream, or switching stations also ends the recording and saves the clip.
 - **Settings and navigation.** Configure Globe Visuals, toggle Constellation Arcs and optional Atmosphere Glow with iOS-style switches, save preferred countries and languages, clear your Wishlist or listening history, or reset all local app data. The desktop sidebar includes a GitHub star link above Settings, and mobile navigation uses a floating bottom bar.
 
+### Optional Spotify features
+
+Turn on **Enable Spotify Features** in Preferences and sign in with Spotify. Live radio is available without a Spotify account.
+
+- **Spotify Library.** Open **Library → Spotify** to browse your playlists, view their tracks, and search for songs.
+- **Browser playback.** Spotify Premium listeners can play full songs in the browser. When full playback is unavailable, you can play a preview if Spotify provides one or choose **Open in Spotify**.
+- **Station track matching.** The desktop Spotify card can show artwork and track details when it finds a match for the current radio station.
+
 ### Globe modes
 
 | Mode          | Stations displayed                             |

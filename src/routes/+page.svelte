@@ -2,12 +2,15 @@
 	import { onMount } from 'svelte';
 	import { radioStore } from '#lib/radio.svelte';
 	import HomeView from '#lib/components/HomeView.svelte';
-	import SignalsView from '#lib/components/SignalsView.svelte';
-	import LibraryView from '#lib/components/LibraryView.svelte';
-	import SettingsView from '#lib/components/SettingsView.svelte';
 	import MiniPlayer from '#lib/components/MiniPlayer.svelte';
 	import SpotifyCard from '#lib/components/SpotifyCard.svelte';
 	import BottomNavBar from '#lib/components/BottomNavBar.svelte';
+
+	const loadTab = {
+		signals: () => import('#lib/components/SignalsView.svelte'),
+		library: () => import('#lib/components/LibraryView.svelte'),
+		settings: () => import('#lib/components/SettingsView.svelte')
+	};
 
 	onMount(() => {
 		const sharedUuid = new URLSearchParams(window.location.search).get('station');
@@ -88,12 +91,23 @@
 >
 	{#if radioStore.activeTab === 'home'}
 		<HomeView />
-	{:else if radioStore.activeTab === 'signals'}
-		<SignalsView />
-	{:else if radioStore.activeTab === 'library'}
-		<LibraryView />
-	{:else if radioStore.activeTab === 'settings'}
-		<SettingsView />
+	{:else}
+		{#await loadTab[radioStore.activeTab]()}
+			<p class="p-6 text-sm text-[#888888]" role="status">Loading…</p>
+		{:then { default: Tab }}
+			<Tab />
+		{:catch}
+			<div class="space-y-3 p-6">
+				<p class="text-sm text-[#aaa]" role="alert">This tab could not load.</p>
+				<button
+					type="button"
+					class="text-sm font-semibold text-[#00FF7F] hover:underline"
+					onclick={() => window.location.reload()}
+				>
+					Reload Radio Horizon
+				</button>
+			</div>
+		{/await}
 	{/if}
 
 	{#if radioStore.activeTab !== 'settings'}
