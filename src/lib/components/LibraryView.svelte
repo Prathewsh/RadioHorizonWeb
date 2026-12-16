@@ -6,6 +6,19 @@
 	let activeSubTab = $state<'wishlist' | 'recent' | 'custom' | 'stats' | 'spotify'>('wishlist');
 	let spotifyQuery = $state('');
 	let selectedPlaylist = $state<SpotifyPlaylist | null>(null);
+	let searchDebounce: ReturnType<typeof setTimeout> | null = null;
+
+	function handleSpotifyInput(value: string) {
+		spotifyQuery = value;
+		if (searchDebounce) clearTimeout(searchDebounce);
+		if (!value.trim()) {
+			spotifyStore.searchResults = [];
+			return;
+		}
+		searchDebounce = setTimeout(() => {
+			void spotifyStore.searchTracks(value);
+		}, 350);
+	}
 
 	let customName = $state('');
 	let customUrl = $state('');
@@ -143,7 +156,8 @@
 					<Search class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#666666]" />
 					<input
 						type="text"
-						bind:value={spotifyQuery}
+						value={spotifyQuery}
+						oninput={(e) => handleSpotifyInput((e.currentTarget as HTMLInputElement).value)}
 						placeholder="Search songs on Spotify for 30s preview..."
 						class="w-full rounded-xl border border-white/10 bg-[#141419] py-2.5 pr-4 pl-10 text-sm text-white placeholder-[#666666] focus:border-[#1DB954] focus:outline-none"
 					/>
