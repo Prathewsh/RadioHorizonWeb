@@ -1,3 +1,5 @@
+import { page } from '$app/state';
+
 const ENV_CLIENT_ID = import.meta.env.VITE_SPOTIFY_CLIENT_ID ?? '';
 const TOKEN_KEY = 'rh_spotify_token';
 const EXPIRY_KEY = 'rh_spotify_expiry';
@@ -123,9 +125,9 @@ class SpotifyStore {
 	}
 
 	async login() {
-		const activeClientId = this.clientId.trim();
+		const activeClientId = (this.clientId || page.data?.spotifyClientId || '').trim();
 		if (!activeClientId) {
-			this.error = 'Enter your Spotify Client ID';
+			this.error = 'SPOTIFY_CLIENT_ID not found on server';
 			return;
 		}
 		const verifier = generateRandomString(64);
