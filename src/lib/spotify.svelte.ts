@@ -24,6 +24,13 @@ export interface SpotifyPlaylist {
 	trackCount: number;
 }
 
+export interface SpotifyProfile {
+	displayName: string;
+	avatarUrl: string | null;
+	followers: number;
+	profileUrl: string;
+}
+
 function generateRandomString(length: number): string {
 	const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 	const values = crypto.getRandomValues(new Uint8Array(length));
@@ -51,6 +58,7 @@ class SpotifyStore {
 	playlistTracks = $state<SpotifyTrack[]>([]);
 	searchResults = $state<SpotifyTrack[]>([]);
 	previewTrack = $state<SpotifyTrack | null>(null);
+	profile = $state<SpotifyProfile | null>(null);
 	isSearching = $state(false);
 	isLoadingPlaylists = $state(false);
 	error = $state<string | null>(null);
@@ -171,6 +179,7 @@ class SpotifyStore {
 		this.playlists = [];
 		this.playlistTracks = [];
 		this.searchResults = [];
+		this.profile = null;
 		this.lastQuery = '';
 		localStorage.removeItem(TOKEN_KEY);
 		localStorage.removeItem(EXPIRY_KEY);
@@ -202,6 +211,29 @@ class SpotifyStore {
 			this.previewAudio = null;
 		}
 		this.previewTrack = null;
+	}
+
+	async fetchProfile() {
+		if (!this.accessToken || this.profile) return;
+		try {
+			const res = await fetch('https://api.spotify.com/v1/me', {
+				headers: { Authorization: `Bearer ${this.accessToken}` }
+			});
+			if (res.status === 401) {
+				this.logout();
+				return;
+			}
+			if (!res.ok) return;
+			const data = await res.json();
+			this.profile = {
+				displayName: data.display_name || data.id || 'Spotify User',
+				avatarUrl: data.images?.[0]?.url ?? null,
+				followers: data.followers?.total ?? 0,
+				profileUrl: data.external_urls?.spotify ?? 'https://open.spotify.com'
+			};
+		} catch {
+			// Ignore profile fetch errors
+		}
 	}
 
 	async fetchPlaylists() {
