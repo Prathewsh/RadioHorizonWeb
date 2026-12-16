@@ -378,6 +378,7 @@ class SpotifyStore {
 				if (!isCurrent()) return;
 				window.clearTimeout(this.playerTimeout);
 				this.playbackDeviceId = device_id;
+				this.playbackMessage = null;
 				this.playbackStatus = 'ready';
 			});
 			player.addListener('not_ready', ({ device_id }) => {
@@ -424,6 +425,17 @@ class SpotifyStore {
 			!uri ||
 			(item.previewUrl && uri === this.previewFallbackUri && uri !== this.playingUri)
 		) {
+			if (!item.previewUrl) {
+				if (!uri) {
+					this.playbackMessage = 'Spotify has no playable audio for this song here.';
+				} else if (this.playbackStatus === 'connecting') {
+					this.playbackMessage =
+						'Spotify is still connecting. Try playing the song again in a moment.';
+				} else {
+					this.playbackMessage ??= 'Spotify playback is unavailable for this song.';
+				}
+				return;
+			}
 			if (this.playingUri && player) {
 				try {
 					await player.pause();
@@ -521,7 +533,7 @@ class SpotifyStore {
 		const onError = () => {
 			if (this.previewAudio !== audio) return;
 			this.stopPreview();
-			this.playbackMessage = 'The Spotify preview could not play. Open the song in Spotify.';
+			this.playbackMessage = 'The Spotify preview could not play.';
 		};
 		audio.onerror = onError;
 		void audio.play().catch(onError);

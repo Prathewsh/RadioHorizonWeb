@@ -127,56 +127,28 @@
 		? 'Stop preview'
 		: trackPlaying
 			? 'Pause song'
-			: fullTrack
-				? 'Play song'
-				: 'Play preview'}
-	{#if fullTrack || item.previewUrl || trackPlaying}
-		<div class="flex items-center gap-2 pr-4">
-			<button
-				type="button"
-				disabled={spotifyStore.isStartingPlayback}
-				onclick={() => spotifyStore.playTrack(item)}
-				class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.04] disabled:opacity-60"
-				aria-label={`${label}: ${item.name}`}
-			>
-				{@render spotifyTrackDetails(item)}
-				<span
-					class="flex shrink-0 items-center gap-1.5 rounded-full bg-[#1DB954] px-3 py-1.5 text-xs font-semibold text-black"
-				>
-					{#if previewPlaying || trackPlaying}
-						<Square class="h-3 w-3 fill-current" />
-					{:else}
-						<Play class="h-3 w-3 fill-current" />
-					{/if}
-					{label}
-				</span>
-			</button>
-			<a
-				href={item.spotifyUrl}
-				target="_blank"
-				rel="external noopener noreferrer"
-				class="rounded-lg p-1.5 text-[#888888] hover:bg-white/10 hover:text-white"
-				aria-label={`Open ${item.name} in Spotify`}
-				title="Open in Spotify"
-			>
-				<ExternalLink class="h-4 w-4" />
-			</a>
-		</div>
-	{:else}
-		<a
-			href={item.spotifyUrl}
-			target="_blank"
-			rel="external noopener noreferrer"
-			class="flex items-center gap-3 px-4 py-3 transition hover:bg-white/[0.04]"
-			aria-label={`Open ${item.name} in Spotify`}
+			: !fullTrack && item.previewUrl
+				? 'Play preview'
+				: 'Play here'}
+	<button
+		type="button"
+		disabled={spotifyStore.isStartingPlayback}
+		onclick={() => spotifyStore.playTrack(item)}
+		class="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.04] disabled:opacity-60"
+		aria-label={`${label}: ${item.name}`}
+	>
+		{@render spotifyTrackDetails(item)}
+		<span
+			class="flex shrink-0 items-center gap-1.5 rounded-full bg-[#1DB954] px-3 py-1.5 text-xs font-semibold text-black"
 		>
-			{@render spotifyTrackDetails(item)}
-			<span class="flex shrink-0 items-center gap-1.5 text-xs text-[#aaa]">
-				<ExternalLink class="h-3.5 w-3.5" />
-				<span class="hidden sm:inline">Open in Spotify</span>
-			</span>
-		</a>
-	{/if}
+			{#if previewPlaying || trackPlaying}
+				<Square class="h-3 w-3 fill-current" />
+			{:else}
+				<Play class="h-3 w-3 fill-current" />
+			{/if}
+			{label}
+		</span>
+	</button>
 {/snippet}
 
 <div
