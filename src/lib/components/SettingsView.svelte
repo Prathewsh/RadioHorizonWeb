@@ -151,8 +151,7 @@
 						<button
 							type="button"
 							onclick={() => spotifyStore.login()}
-							disabled={!spotifyStore.isConfigured}
-							class="shrink-0 cursor-pointer rounded-xl bg-[#1DB954] px-4 py-2 text-xs font-semibold text-black transition hover:bg-[#1ed760] disabled:cursor-not-allowed disabled:opacity-40"
+							class="shrink-0 cursor-pointer rounded-xl bg-[#1DB954] px-4 py-2 text-xs font-semibold text-black transition hover:bg-[#1ed760]"
 						>
 							Connect
 						</button>
