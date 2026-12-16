@@ -1,8 +1,11 @@
 <script lang="ts">
-	import { Heart, Radio, Plus, Trash2, BarChart3 } from 'lucide-svelte';
+	import { Heart, Radio, Plus, Trash2, BarChart3, Play, Square, Search, ExternalLink, ArrowLeft } from 'lucide-svelte';
 	import { radioStore } from '#lib/radio.svelte';
+	import { spotifyStore, type SpotifyPlaylist } from '#lib/spotify.svelte';
 
-	let activeSubTab = $state<'wishlist' | 'recent' | 'custom' | 'stats'>('wishlist');
+	let activeSubTab = $state<'wishlist' | 'recent' | 'custom' | 'stats' | 'spotify'>('wishlist');
+	let spotifyQuery = $state('');
+	let selectedPlaylist = $state<SpotifyPlaylist | null>(null);
 
 	let customName = $state('');
 	let customUrl = $state('');
@@ -62,7 +65,9 @@
 					? 'Recent Signals'
 					: activeSubTab === 'custom'
 						? 'Custom Stations'
-						: 'Listening Profile'}
+						: activeSubTab === 'spotify'
+							? 'Spotify'
+							: 'Listening Profile'}
 		</h1>
 	</header>
 
@@ -108,9 +113,177 @@
 		>
 			PROFILE
 		</button>
+		{#if spotifyStore.enabled && spotifyStore.isConnected}
+			<button
+				type="button"
+				onclick={() => {
+					activeSubTab = 'spotify';
+					if (spotifyStore.playlists.length === 0) void spotifyStore.fetchPlaylists();
+				}}
+				class="flex-1 cursor-pointer rounded-full py-2.5 text-xs font-bold tracking-wider uppercase transition-colors {activeSubTab ===
+				'spotify'
+					? 'bg-[#1DB954] text-black'
+					: 'text-[#888888] hover:text-white'}"
+			>
+				SPOTIFY
+			</button>
+		{/if}
 	</div>
 
-	{#if activeSubTab === 'custom'}
+	{#if activeSubTab === 'spotify'}
+		<div class="mt-6 space-y-6">
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					void spotifyStore.searchTracks(spotifyQuery);
+				}}
+				class="flex gap-2"
+			>
+				<div class="relative flex-1">
+					<Search class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#666666]" />
+					<input
+						type="text"
+						bind:value={spotifyQuery}
+						placeholder="Search songs on Spotify for 30s preview..."
+						class="w-full rounded-xl border border-white/10 bg-[#141419] py-2.5 pr-4 pl-10 text-sm text-white placeholder-[#666666] focus:border-[#1DB954] focus:outline-none"
+					/>
+				</div>
+				<button
+					type="submit"
+					class="cursor-pointer rounded-xl bg-[#1DB954] px-4 py-2.5 text-xs font-bold text-black transition hover:bg-[#1ed760]"
+				>
+					Search
+				</button>
+			</form>
+
+			{#if spotifyStore.searchResults.length > 0}
+				<div class="space-y-2">
+					<h2 class="text-xs font-bold tracking-wider text-[#1DB954] uppercase">Search Results</h2>
+					<div class="divide-y divide-white/[0.06] rounded-2xl bg-[#141419]">
+						{#each spotifyStore.searchResults as item (item.id)}
+							{@const playing = spotifyStore.previewTrack?.id === item.id}
+							<div class="flex items-center gap-3 px-4 py-3">
+								{#if item.artworkUrl}
+									<img src={item.artworkUrl} alt={item.album} class="h-10 w-10 rounded-lg object-cover" />
+								{/if}
+								<div class="min-w-0 flex-1">
+									<p class="truncate text-sm font-semibold text-white">{item.name}</p>
+									<p class="truncate text-xs text-[#888888]">{item.artist}</p>
+								</div>
+								{#if item.previewUrl}
+									<button
+										type="button"
+										onclick={() => spotifyStore.playPreview(item)}
+										class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1DB954] text-black transition hover:bg-[#1ed760]"
+										title={playing ? 'Stop 30s preview' : 'Play 30s preview'}
+									>
+										{#if playing}
+											<Square class="h-3.5 w-3.5 fill-current" />
+										{:else}
+											<Play class="h-3.5 w-3.5 fill-current" />
+										{/if}
+									</button>
+								{:else}
+									<span class="text-[11px] text-[#555555]">No preview</span>
+								{/if}
+								<a
+									href={item.spotifyUrl}
+									target="_blank"
+									rel="noopener noreferrer"
+									class="rounded-lg p-1.5 text-[#888888] hover:bg-white/10 hover:text-white"
+									title="Open in Spotify"
+								>
+									<ExternalLink class="h-4 w-4" />
+								</a>
+							</div>
+						{/each}
+					</div>
+				</div>
+			{/if}
+
+			{#if selectedPlaylist}
+				<div class="space-y-3">
+					<button
+						type="button"
+						onclick={() => (selectedPlaylist = null)}
+						class="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#1DB954] hover:underline"
+					>
+						<ArrowLeft class="h-3.5 w-3.5" />
+						Back to Playlists
+					</button>
+					<h2 class="text-base font-bold text-white">{selectedPlaylist.name}</h2>
+					<div class="divide-y divide-white/[0.06] rounded-2xl bg-[#141419]">
+						{#each spotifyStore.playlistTracks as item (item.id ?? item.name)}
+							{@const playing = spotifyStore.previewTrack?.id === item.id}
+							<div class="flex items-center gap-3 px-4 py-3">
+								{#if item.artworkUrl}
+									<img src={item.artworkUrl} alt={item.album} class="h-10 w-10 rounded-lg object-cover" />
+								{/if}
+								<div class="min-w-0 flex-1">
+									<p class="truncate text-sm font-semibold text-white">{item.name}</p>
+									<p class="truncate text-xs text-[#888888]">{item.artist}</p>
+								</div>
+								{#if item.previewUrl}
+									<button
+										type="button"
+										onclick={() => spotifyStore.playPreview(item)}
+										class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1DB954] text-black transition hover:bg-[#1ed760]"
+										title={playing ? 'Stop 30s preview' : 'Play 30s preview'}
+									>
+										{#if playing}
+											<Square class="h-3.5 w-3.5 fill-current" />
+										{:else}
+											<Play class="h-3.5 w-3.5 fill-current" />
+										{/if}
+									</button>
+								{/if}
+								<a
+									href={item.spotifyUrl}
+									target="_blank"
+									rel="noopener noreferrer"
+									class="rounded-lg p-1.5 text-[#888888] hover:bg-white/10 hover:text-white"
+								>
+									<ExternalLink class="h-4 w-4" />
+								</a>
+							</div>
+						{/each}
+					</div>
+				</div>
+			{:else}
+				<div class="space-y-3">
+					<h2 class="text-xs font-bold tracking-wider text-[#00FF7F] uppercase">Your Playlists</h2>
+					{#if spotifyStore.isLoadingPlaylists}
+						<p class="text-xs text-[#888888]">Loading playlists…</p>
+					{:else if spotifyStore.playlists.length === 0}
+						<p class="text-xs text-[#888888]">No playlists found.</p>
+					{:else}
+						<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+							{#each spotifyStore.playlists as pl (pl.id)}
+								<button
+									type="button"
+									onclick={() => {
+										selectedPlaylist = pl;
+										void spotifyStore.fetchPlaylistTracks(pl.id);
+									}}
+									class="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/[0.06] bg-[#141419] p-3 text-left transition hover:border-[#1DB954]/50"
+								>
+									{#if pl.imageUrl}
+										<img src={pl.imageUrl} alt={pl.name} class="h-12 w-12 shrink-0 rounded-xl object-cover" />
+									{:else}
+										<div class="h-12 w-12 shrink-0 rounded-xl bg-white/5"></div>
+									{/if}
+									<div class="min-w-0 flex-1">
+										<p class="truncate text-sm font-semibold text-white">{pl.name}</p>
+										<p class="text-xs text-[#888888]">{pl.trackCount} tracks</p>
+									</div>
+								</button>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			{/if}
+		</div>
+	{:else if activeSubTab === 'custom'}
 		<form
 			onsubmit={handleAddCustom}
 			class="mt-6 grid gap-3 rounded-2xl border border-white/[0.06] bg-[#141419] p-4 sm:grid-cols-2"

@@ -8,11 +8,20 @@ const ENABLED_KEY = 'rh_spotify_enabled';
 const CLIENT_ID_KEY = 'rh_spotify_client_id';
 
 export interface SpotifyTrack {
+	id?: string;
 	name: string;
 	artist: string;
 	album: string;
 	artworkUrl: string | null;
+	previewUrl?: string | null;
 	spotifyUrl: string;
+}
+
+export interface SpotifyPlaylist {
+	id: string;
+	name: string;
+	imageUrl: string | null;
+	trackCount: number;
 }
 
 function generateRandomString(length: number): string {
@@ -38,9 +47,15 @@ class SpotifyStore {
 	clientId = $state(ENV_CLIENT_ID);
 	accessToken = $state<string | null>(null);
 	track = $state<SpotifyTrack | null>(null);
+	playlists = $state<SpotifyPlaylist[]>([]);
+	playlistTracks = $state<SpotifyTrack[]>([]);
+	searchResults = $state<SpotifyTrack[]>([]);
+	previewTrack = $state<SpotifyTrack | null>(null);
 	isSearching = $state(false);
+	isLoadingPlaylists = $state(false);
 	error = $state<string | null>(null);
 	private lastQuery = '';
+	private previewAudio: HTMLAudioElement | null = null;
 
 	get isConfigured(): boolean {
 		return Boolean(this.clientId.trim());
@@ -78,6 +93,9 @@ class SpotifyStore {
 
 	toggleEnabled() {
 		this.enabled = !this.enabled;
+		if (!this.enabled) {
+			this.stopPreview();
+		}
 		if (typeof window !== 'undefined') {
 			localStorage.setItem(ENABLED_KEY, String(this.enabled));
 		}
@@ -138,6 +156,7 @@ class SpotifyStore {
 		const params = new URLSearchParams({
 			response_type: 'code',
 			client_id: activeClientId,
+			scope: 'playlist-read-private playlist-read-collaborative',
 			redirect_uri: redirectUri,
 			code_challenge_method: 'S256',
 			code_challenge: challenge
@@ -146,11 +165,129 @@ class SpotifyStore {
 	}
 
 	logout() {
+		this.stopPreview();
 		this.accessToken = null;
 		this.track = null;
+		this.playlists = [];
+		this.playlistTracks = [];
+		this.searchResults = [];
 		this.lastQuery = '';
 		localStorage.removeItem(TOKEN_KEY);
 		localStorage.removeItem(EXPIRY_KEY);
+	}
+
+	playPreview(item: SpotifyTrack) {
+		if (!item.previewUrl) return;
+		if (this.previewTrack?.id && this.previewTrack.id === item.id) {
+			this.stopPreview();
+			return;
+		}
+		this.stopPreview();
+		this.previewTrack = item;
+		this.previewAudio = new Audio(item.previewUrl);
+		this.previewAudio.volume = 0.8;
+		this.previewAudio.onended = () => {
+			this.previewTrack = null;
+			this.previewAudio = null;
+		};
+		void this.previewAudio.play().catch(() => {
+			this.previewTrack = null;
+			this.previewAudio = null;
+		});
+	}
+
+	stopPreview() {
+		if (this.previewAudio) {
+			this.previewAudio.pause();
+			this.previewAudio = null;
+		}
+		this.previewTrack = null;
+	}
+
+	async fetchPlaylists() {
+		if (!this.accessToken) return;
+		this.isLoadingPlaylists = true;
+		try {
+			const res = await fetch('https://api.spotify.com/v1/me/playlists?limit=20', {
+				headers: { Authorization: `Bearer ${this.accessToken}` }
+			});
+			if (res.status === 401) {
+				this.logout();
+				return;
+			}
+			if (!res.ok) return;
+			const data = await res.json();
+			this.playlists = (data?.items ?? []).map(
+				(p: { id: string; name: string; images?: { url: string }[]; tracks?: { total: number } }) => ({
+					id: p.id,
+					name: p.name,
+					imageUrl: p.images?.[0]?.url ?? null,
+					trackCount: p.tracks?.total ?? 0
+				})
+			);
+		} finally {
+			this.isLoadingPlaylists = false;
+		}
+	}
+
+	async fetchPlaylistTracks(playlistId: string) {
+		if (!this.accessToken) return;
+		this.isLoadingPlaylists = true;
+		try {
+			const res = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=30`, {
+				headers: { Authorization: `Bearer ${this.accessToken}` }
+			});
+			if (!res.ok) return;
+			const data = await res.json();
+			this.playlistTracks = (data?.items ?? [])
+				.map((entry: { track?: any }) => entry.track)
+				.filter(Boolean)
+				.map((item: any) => ({
+					id: item.id,
+					name: item.name,
+					artist: item.artists?.map((a: { name: string }) => a.name).join(', ') ?? '',
+					album: item.album?.name ?? '',
+					artworkUrl: item.album?.images?.[2]?.url ?? item.album?.images?.[0]?.url ?? null,
+					previewUrl: item.preview_url ?? null,
+					spotifyUrl: item.external_urls?.spotify ?? 'https://open.spotify.com'
+				}));
+		} finally {
+			this.isLoadingPlaylists = false;
+		}
+	}
+
+	async searchTracks(query: string) {
+		const trimmed = query.trim();
+		if (!trimmed || !this.accessToken) {
+			this.searchResults = [];
+			return;
+		}
+		this.isSearching = true;
+		try {
+			const res = await fetch(
+				`https://api.spotify.com/v1/search?q=${encodeURIComponent(trimmed)}&type=track&limit=12`,
+				{
+					headers: { Authorization: `Bearer ${this.accessToken}` }
+				}
+			);
+			if (res.status === 401) {
+				this.logout();
+				return;
+			}
+			if (!res.ok) return;
+			const data = await res.json();
+			this.searchResults = (data?.tracks?.items ?? []).map((item: any) => ({
+				id: item.id,
+				name: item.name,
+				artist: item.artists?.map((a: { name: string }) => a.name).join(', ') ?? '',
+				album: item.album?.name ?? '',
+				artworkUrl: item.album?.images?.[2]?.url ?? item.album?.images?.[0]?.url ?? null,
+				previewUrl: item.preview_url ?? null,
+				spotifyUrl: item.external_urls?.spotify ?? 'https://open.spotify.com'
+			}));
+		} finally {
+			this.isSearching = false;
+		}
 	}
 
 	async fetchIcyTitle(streamUrl: string): Promise<string | null> {
