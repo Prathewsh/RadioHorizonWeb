@@ -164,10 +164,11 @@ class SpotifyStore {
 		const params = new URLSearchParams({
 			response_type: 'code',
 			client_id: activeClientId,
-			scope: 'playlist-read-private playlist-read-collaborative',
+			scope: 'playlist-read-private playlist-read-collaborative user-library-read',
 			redirect_uri: redirectUri,
 			code_challenge_method: 'S256',
-			code_challenge: challenge
+			code_challenge: challenge,
+			show_dialog: 'true'
 		});
 		window.location.href = `https://accounts.spotify.com/authorize?${params.toString()}`;
 	}
@@ -223,7 +224,10 @@ class SpotifyStore {
 				this.logout();
 				return;
 			}
-			if (!res.ok) return;
+			if (!res.ok) {
+				this.error = `Playlists error (${res.status})`;
+				return;
+			}
 			const data = await res.json();
 			this.profile = {
 				displayName: data.display_name || data.id || 'Spotify User',
@@ -247,7 +251,10 @@ class SpotifyStore {
 				this.logout();
 				return;
 			}
-			if (!res.ok) return;
+			if (!res.ok) {
+				this.error = `Playlists error (${res.status})`;
+				return;
+			}
 			const data = await res.json();
 			this.playlists = (data?.items ?? []).map(
 				(p: { id: string; name: string; images?: { url: string }[]; tracks?: { total: number } }) => ({
@@ -269,7 +276,10 @@ class SpotifyStore {
 			const res = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=30`, {
 				headers: { Authorization: `Bearer ${this.accessToken}` }
 			});
-			if (!res.ok) return;
+			if (!res.ok) {
+				this.error = `Playlists error (${res.status})`;
+				return;
+			}
 			const data = await res.json();
 			this.playlistTracks = (data?.items ?? [])
 				.map((entry: { track?: any }) => entry.track)
@@ -306,7 +316,10 @@ class SpotifyStore {
 				this.logout();
 				return;
 			}
-			if (!res.ok) return;
+			if (!res.ok) {
+				this.error = `Playlists error (${res.status})`;
+				return;
+			}
 			const data = await res.json();
 			this.searchResults = (data?.tracks?.items ?? []).map((item: any) => ({
 				id: item.id,
