@@ -6,6 +6,7 @@
 	import LibraryView from '#lib/components/LibraryView.svelte';
 	import SettingsView from '#lib/components/SettingsView.svelte';
 	import MiniPlayer from '#lib/components/MiniPlayer.svelte';
+	import SpotifyCard from '#lib/components/SpotifyCard.svelte';
 	import BottomNavBar from '#lib/components/BottomNavBar.svelte';
 
 	onMount(() => {
@@ -97,6 +98,7 @@
 	{/if}
 
 	{#if radioStore.activeTab !== 'settings'}
+		<SpotifyCard />
 		<MiniPlayer />
 		<BottomNavBar />
 	{/if}

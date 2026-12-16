@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ArrowLeft, Check, Download } from 'lucide-svelte';
 	import { radioStore, AVAILABLE_LANGUAGES, AVAILABLE_COUNTRIES } from '#lib/radio.svelte';
+	import { spotifyStore } from '#lib/spotify.svelte';
 	import type { GlobeVisualMode } from '#lib/types';
 
 	let feedbackMessage = $state<string | null>(null);
@@ -91,6 +92,73 @@
 					</span>
 				</button>
 			{/each}
+		</div>
+	</section>
+
+	<!-- SPOTIFY -->
+	<section class="mt-8">
+		<h2 class="text-[11px] font-bold tracking-[0.18em] text-[#00FF7F] uppercase">SPOTIFY</h2>
+		<div class="mt-3 divide-y divide-[#1E1E24] rounded-2xl bg-[#141419]">
+			<button
+				type="button"
+				onclick={() => spotifyStore.toggleEnabled()}
+				class="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.02]"
+			>
+				<div>
+					<p class="text-[15px] font-semibold text-white">Spotify Track Card</p>
+					<p class="mt-0.5 text-xs text-[#666666]">
+						Show matched Spotify artwork and track info in the corner.
+					</p>
+				</div>
+				<span
+					role="switch"
+					aria-checked={spotifyStore.enabled}
+					class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors {spotifyStore.enabled
+						? 'bg-[#00FF7F]'
+						: 'bg-[#2A2A32]'}"
+				>
+					<span
+						class="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform {spotifyStore.enabled
+							? 'translate-x-5.5'
+							: 'translate-x-0.5'}"
+					></span>
+				</span>
+			</button>
+
+			{#if spotifyStore.enabled}
+				<div class="flex items-center justify-between gap-4 px-5 py-4">
+					<div>
+						<p class="text-[15px] font-semibold text-white">Spotify Account</p>
+						<p class="mt-0.5 text-xs text-[#666666]">
+							{#if spotifyStore.error}
+								<span class="text-[#FF4B4B]">{spotifyStore.error}</span>
+							{:else if spotifyStore.isConnected}
+								Connected to Spotify.
+							{:else}
+								Connect your Spotify account to look up tracks.
+							{/if}
+						</p>
+					</div>
+					{#if spotifyStore.isConnected}
+						<button
+							type="button"
+							onclick={() => spotifyStore.logout()}
+							class="shrink-0 cursor-pointer rounded-xl border border-white/10 bg-[#1E1E24] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#2A2A32]"
+						>
+							Disconnect
+						</button>
+					{:else}
+						<button
+							type="button"
+							onclick={() => spotifyStore.login()}
+							disabled={!spotifyStore.isConfigured}
+							class="shrink-0 cursor-pointer rounded-xl bg-[#1DB954] px-4 py-2 text-xs font-semibold text-black transition hover:bg-[#1ed760] disabled:cursor-not-allowed disabled:opacity-40"
+						>
+							Connect
+						</button>
+					{/if}
+				</div>
+			{/if}
 		</div>
 	</section>
 
