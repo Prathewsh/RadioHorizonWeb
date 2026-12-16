@@ -3,6 +3,9 @@
 		"src/routes/+layout.server.ts",
 		"src/routes/+layout.server.ts"
 	],
+	"/api/icy": [
+		"src/routes/api/icy/+server.ts"
+	],
 	"/policies": [
 		"src/routes/+layout.server.ts"
 	]
