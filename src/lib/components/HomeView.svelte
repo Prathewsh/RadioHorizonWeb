@@ -11,6 +11,8 @@
 		matchesCountry,
 		radioStore
 	} from '#lib/radio.svelte';
+	import SpotifyNowPlaying from '#lib/components/SpotifyNowPlaying.svelte';
+	import { spotifyStore } from '#lib/spotify.svelte';
 	import earthImage from '#lib/assets/earth-blue-marble.webp';
 	import earthBump from '#lib/assets/earth-topology.webp';
 	import type { RadioStation } from '#lib/types';
@@ -653,24 +655,32 @@
 				</div>
 			</div>
 
+			{#if spotifyStore.nowPlaying}
+				<SpotifyNowPlaying />
+			{/if}
+
 			<!-- Desktop Only: Spectrum Card -->
-			<div
-				class="pointer-events-auto hidden rounded-2xl border border-white/[0.06] bg-[#141419] p-5 lg:block"
-			>
-				<div class="flex items-center justify-between">
-					<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">VISUALIZER</p>
-					<span class="text-[10px] font-semibold tracking-wider text-[#666666] uppercase">
-						{radioStore.isBuffering ? 'BUFFERING' : radioStore.isPlaying ? 'LIVE' : 'IDLE'}
-					</span>
+			{#if !spotifyStore.nowPlaying || radioStore.isPlaying || radioStore.isBuffering}
+				<div
+					class="pointer-events-auto hidden rounded-2xl border border-white/[0.06] bg-[#141419] p-5 lg:block"
+				>
+					<div class="flex items-center justify-between">
+						<p class="text-[11px] font-bold tracking-[0.16em] text-[#00FF7F] uppercase">
+							VISUALIZER
+						</p>
+						<span class="text-[10px] font-semibold tracking-wider text-[#666666] uppercase">
+							{radioStore.isBuffering ? 'BUFFERING' : radioStore.isPlaying ? 'LIVE' : 'IDLE'}
+						</span>
+					</div>
+					<canvas
+						bind:this={spectrumCanvas}
+						width="640"
+						height="128"
+						class="mt-4 h-16 w-full border-b border-[#00FF7F]/20"
+						aria-hidden="true"
+					></canvas>
 				</div>
-				<canvas
-					bind:this={spectrumCanvas}
-					width="640"
-					height="128"
-					class="mt-4 h-16 w-full border-b border-[#00FF7F]/20"
-					aria-hidden="true"
-				></canvas>
-			</div>
+			{/if}
 
 			<!-- Nearby Signals Card (Desktop Only) -->
 			<div

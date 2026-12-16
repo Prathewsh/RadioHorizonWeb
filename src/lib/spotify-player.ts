@@ -1,6 +1,15 @@
 type PlaybackState = {
 	paused: boolean;
-	track_window: { current_track: { uri: string } };
+	position: number;
+	duration: number;
+	track_window: {
+		current_track: {
+			uri: string;
+			name: string;
+			album: { name: string; images: { url: string }[] };
+			artists: { name: string }[];
+		};
+	};
 };
 
 type PlayerEvents = {
@@ -23,6 +32,7 @@ interface SpotifyPlayer {
 	disconnect(): void;
 	activateElement(): Promise<void>;
 	pause(): Promise<void>;
+	resume(): Promise<void>;
 }
 
 interface SpotifySdk {
@@ -79,4 +89,4 @@ export function loadSpotifyPlayer(): Promise<SpotifySdk> {
 	return sdkPromise;
 }
 
-export type { SpotifyPlayer };
+export type { PlaybackState, SpotifyPlayer };

@@ -3,9 +3,11 @@
 	import { radioStore } from '#lib/radio.svelte';
 	import { spotifyStore } from '#lib/spotify.svelte';
 
+	const hasSpotifyTrack = $derived(spotifyStore.nowPlaying !== null);
+
 	$effect(() => {
 		const station = radioStore.currentStation;
-		if (!station || !spotifyStore.enabled || !spotifyStore.isConnected) return;
+		if (!station || !spotifyStore.enabled || !spotifyStore.isConnected || hasSpotifyTrack) return;
 
 		const request = new AbortController();
 		void (async () => {
@@ -24,7 +26,7 @@
 	});
 </script>
 
-{#if spotifyStore.enabled && spotifyStore.isConnected}
+{#if spotifyStore.enabled && spotifyStore.isConnected && !(radioStore.activeTab === 'home' && spotifyStore.nowPlaying)}
 	<div
 		class="fixed bottom-5 left-24 z-30 hidden w-72 items-center gap-3 rounded-2xl border border-white/10 bg-[#141419]/90 p-3 shadow-2xl backdrop-blur-md lg:flex"
 	>

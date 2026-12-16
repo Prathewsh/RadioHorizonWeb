@@ -2,7 +2,7 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { resolve } from '$app/paths';
 import { SvelteURLSearchParams } from 'svelte/reactivity';
-import { loadSpotifyPlayer, type SpotifyPlayer } from './spotify-player';
+import { loadSpotifyPlayer, type PlaybackState, type SpotifyPlayer } from './spotify-player';
 
 const viteClientId: unknown = import.meta.env.VITE_SPOTIFY_CLIENT_ID;
 const ENV_CLIENT_ID = typeof viteClientId === 'string' ? viteClientId : '';
@@ -138,7 +138,12 @@ class SpotifyStore {
 		'idle'
 	);
 	playbackMessage = $state<string | null>(null);
-	playingUri = $state<string | null>(null);
+	nowPlaying = $state.raw<{ playback: PlaybackState; updatedAt: number } | null>(null);
+
+	get playingUri(): string | null {
+		const playback = this.nowPlaying?.playback;
+		return playback && !playback.paused ? playback.track_window.current_track.uri : null;
+	}
 	previewFallbackUri = $state<string | null>(null);
 	private requestedPlaybackUri: string | null = null;
 	isStartingPlayback = $state(false);
@@ -325,7 +330,7 @@ class SpotifyStore {
 		this.player = null;
 		player?.disconnect();
 		this.playbackDeviceId = null;
-		this.playingUri = null;
+		this.nowPlaying = null;
 		this.previewFallbackUri = null;
 		this.requestedPlaybackUri = null;
 		this.isStartingPlayback = false;
@@ -384,13 +389,16 @@ class SpotifyStore {
 			player.addListener('not_ready', ({ device_id }) => {
 				if (!isCurrent() || this.playbackDeviceId !== device_id) return;
 				this.playbackDeviceId = null;
-				this.playingUri = null;
+				this.nowPlaying = null;
 				this.playbackStatus = 'connecting';
 				this.playerTimeout = window.setTimeout(unavailable, 10000);
 			});
 			player.addListener('player_state_changed', (state) => {
-				if (isCurrent())
-					this.playingUri = state && !state.paused ? state.track_window.current_track.uri : null;
+				if (isCurrent()) {
+					this.nowPlaying = state?.track_window.current_track
+						? { playback: state, updatedAt: Date.now() }
+						: null;
+				}
 			});
 			player.addListener('playback_error', () => {
 				if (!isCurrent()) return;
@@ -405,6 +413,28 @@ class SpotifyStore {
 			await player.connect();
 		} catch {
 			fail('The Spotify player could not load. Check whether your browser blocks Spotify scripts.');
+		}
+	}
+
+	async toggleNowPlaying() {
+		const player = this.player;
+		const playback = this.nowPlaying?.playback;
+		if (!player || !playback || this.isStartingPlayback) return;
+
+		this.isStartingPlayback = true;
+		this.playbackMessage = null;
+		try {
+			if (playback.paused) {
+				this.stopPreview();
+				await player.activateElement();
+				if (this.player === player) await player.resume();
+			} else {
+				await player.pause();
+			}
+		} catch {
+			if (this.player === player) this.playbackMessage = 'Spotify could not change playback.';
+		} finally {
+			if (this.player === player) this.isStartingPlayback = false;
 		}
 	}
 
