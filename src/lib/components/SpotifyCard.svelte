@@ -12,8 +12,14 @@
 	$effect(() => {
 		const station = radioStore.currentStation;
 		if (!station || !spotifyStore.enabled || !spotifyStore.isConnected) return;
-		const query = station.name.replace(/\b(fm|am|hd|radio|live|online)\b/gi, '').trim() || station.name;
-		void spotifyStore.searchTrack(query);
+
+		void (async () => {
+			const streamUrl = station.url_resolved || station.url;
+			const icyTitle = streamUrl ? await spotifyStore.fetchIcyTitle(streamUrl) : null;
+			const fallbackQuery =
+				station.name.replace(/\b(fm|am|hd|radio|live|online)\b/gi, '').trim() || station.name;
+			await spotifyStore.searchTrack(icyTitle || fallbackQuery);
+		})();
 	});
 </script>
 
@@ -56,7 +62,11 @@
 					{radioStore.currentStation ? radioStore.currentStation.name : 'Spotify Connected'}
 				</p>
 				<p class="truncate text-[11px] text-[#888888]">
-					{spotifyStore.isSearching ? 'Searching Spotify…' : 'Select a station to match'}
+					{spotifyStore.isSearching
+						? 'Searching Spotify…'
+						: radioStore.currentStation
+							? 'No Spotify match'
+							: 'Select a station to match'}
 				</p>
 			</div>
 		{/if}

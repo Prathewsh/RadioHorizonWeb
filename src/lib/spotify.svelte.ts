@@ -153,6 +153,51 @@ class SpotifyStore {
 		localStorage.removeItem(EXPIRY_KEY);
 	}
 
+	async fetchIcyTitle(streamUrl: string): Promise<string | null> {
+		const controller = new AbortController();
+		const timeout = setTimeout(() => controller.abort(), 4500);
+		try {
+			const res = await fetch(streamUrl, {
+				headers: { 'Icy-MetaData': '1' },
+				signal: controller.signal
+			});
+			const metaint = Number(res.headers.get('icy-metaint') ?? '0');
+			if (!metaint || !res.body) return null;
+
+			const reader = res.body.getReader();
+			let bytesRead = 0;
+			const chunks: Uint8Array[] = [];
+			const target = metaint + 4096;
+
+			while (bytesRead < target) {
+				const { value, done } = await reader.read();
+				if (done || !value) break;
+				chunks.push(value);
+				bytesRead += value.length;
+			}
+			controller.abort();
+
+			const buffer = new Uint8Array(bytesRead);
+			let offset = 0;
+			for (const chunk of chunks) {
+				buffer.set(chunk, offset);
+				offset += chunk.length;
+			}
+
+			if (buffer.length <= metaint) return null;
+			const metaLen = buffer[metaint] * 16;
+			if (metaLen === 0 || buffer.length < metaint + 1 + metaLen) return null;
+
+			const metaText = new TextDecoder().decode(buffer.slice(metaint + 1, metaint + 1 + metaLen));
+			const match = metaText.match(/StreamTitle='([^']+)'/i);
+			return match?.[1]?.trim() || null;
+		} catch {
+			return null;
+		} finally {
+			clearTimeout(timeout);
+		}
+	}
+
 	async searchTrack(query: string) {
 		const trimmed = query.trim();
 		if (!trimmed || !this.accessToken || trimmed === this.lastQuery) return;
